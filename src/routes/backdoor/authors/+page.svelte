@@ -12,7 +12,7 @@
 	} from 'firebase/firestore';
 	import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import ImageCropperModal from '$lib/components/ImageCropperModal.svelte';
 
 	// DATA MANAGEMENT
@@ -47,6 +47,183 @@
 	let existingAuthors: any[] = [];
 	let selectedAuthor: any = null;
 	let isEditing = false;
+
+	// Live search & filter state for existing authors
+	type AuthorStatusFilter = 'all' | 'board' | 'general member' | 'past member';
+	const statusFilterOptions: Array<{ value: AuthorStatusFilter; label: string }> = [
+		{ value: 'all', label: 'All' },
+		{ value: 'board', label: 'Board' },
+		{ value: 'general member', label: 'General Member' },
+		{ value: 'past member', label: 'Past Member' }
+	];
+
+	let searchQuery = '';
+	let statusFilter: AuthorStatusFilter = 'all';
+	let liveAnnouncement = '';
+	let announceTimer: ReturnType<typeof setTimeout> | undefined;
+
+	interface CompiledSearch {
+		fullRegex: RegExp | null;
+		tokenRegexes: RegExp[];
+		isFallback: boolean;
+	}
+
+	function escapeRegExp(value: string): string {
+		return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	}
+
+	function compileRegex(pattern: string): { regex: RegExp; isFallback: boolean } {
+		try {
+			return { regex: new RegExp(pattern, 'i'), isFallback: false };
+		} catch {
+			return { regex: new RegExp(escapeRegExp(pattern), 'i'), isFallback: true };
+		}
+	}
+
+	function buildAuthorSearch(query: string): CompiledSearch {
+		const trimmed = query.trim();
+		if (!trimmed) {
+			return { fullRegex: null, tokenRegexes: [], isFallback: false };
+		}
+
+		const full = compileRegex(trimmed);
+		const tokens = trimmed.split(/\s+/).filter(Boolean);
+		let anyFallback = full.isFallback;
+
+		const tokenRegexes =
+			tokens.length > 1
+				? tokens.map((token) => {
+						const compiled = compileRegex(token);
+						if (compiled.isFallback) anyFallback = true;
+						return compiled.regex;
+					})
+				: [full.regex];
+
+		return {
+			fullRegex: full.regex,
+			tokenRegexes,
+			isFallback: anyFallback
+		};
+	}
+
+	function normalizeAuthorStatus(
+		status: string | undefined
+	): 'board' | 'general member' | 'past member' {
+		if (status === 'board') return 'board';
+		if (status === 'past member') return 'past member';
+		return 'general member';
+	}
+
+	function matchesAuthor(author: any, search: CompiledSearch): boolean {
+		if (!search.fullRegex) return true;
+		const haystack = `${author.name || ''} ${author.title || ''}`;
+		if (search.fullRegex.test(haystack)) return true;
+		if (search.tokenRegexes.length > 1) {
+			return search.tokenRegexes.every((re) => re.test(haystack));
+		}
+		return false;
+	}
+
+	function getHighlightParts(
+		text: string,
+		search: CompiledSearch
+	): Array<{ text: string; match: boolean }> {
+		if (!text || !search.fullRegex) {
+			return [{ text: text || '', match: false }];
+		}
+
+		const patterns = search.fullRegex.test(text) ? [search.fullRegex] : search.tokenRegexes;
+		const ranges: Array<[number, number]> = [];
+
+		for (const pattern of patterns) {
+			const globalRegex = new RegExp(pattern.source, 'gi');
+			let match: RegExpExecArray | null;
+			while ((match = globalRegex.exec(text)) !== null) {
+				if (match[0].length === 0) {
+					globalRegex.lastIndex += 1;
+					continue;
+				}
+				ranges.push([match.index, match.index + match[0].length]);
+			}
+		}
+
+		if (ranges.length === 0) {
+			return [{ text, match: false }];
+		}
+
+		ranges.sort((a, b) => a[0] - b[0]);
+		const merged: Array<[number, number]> = [ranges[0]];
+		for (let i = 1; i < ranges.length; i++) {
+			const [start, end] = ranges[i];
+			const last = merged[merged.length - 1];
+			if (start <= last[1]) {
+				last[1] = Math.max(last[1], end);
+			} else {
+				merged.push([start, end]);
+			}
+		}
+
+		const parts: Array<{ text: string; match: boolean }> = [];
+		let cursor = 0;
+		for (const [start, end] of merged) {
+			if (start > cursor) {
+				parts.push({ text: text.slice(cursor, start), match: false });
+			}
+			parts.push({ text: text.slice(start, end), match: true });
+			cursor = end;
+		}
+		if (cursor < text.length) {
+			parts.push({ text: text.slice(cursor), match: false });
+		}
+		return parts;
+	}
+
+	$: compiledSearch = buildAuthorSearch(searchQuery);
+
+	$: sortedAuthors = [...existingAuthors].sort((a, b) =>
+		(a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
+	);
+
+	$: statusCounts = {
+		all: sortedAuthors.length,
+		board: sortedAuthors.filter((a) => normalizeAuthorStatus(a.currentAuthor) === 'board').length,
+		'general member': sortedAuthors.filter(
+			(a) => normalizeAuthorStatus(a.currentAuthor) === 'general member'
+		).length,
+		'past member': sortedAuthors.filter(
+			(a) => normalizeAuthorStatus(a.currentAuthor) === 'past member'
+		).length
+	};
+
+	$: filteredAuthors = sortedAuthors.filter((author) => {
+		if (statusFilter !== 'all' && normalizeAuthorStatus(author.currentAuthor) !== statusFilter) {
+			return false;
+		}
+		return matchesAuthor(author, compiledSearch);
+	});
+
+	$: {
+		const count = filteredAuthors.length;
+		const total = existingAuthors.length;
+		const hasFilters = searchQuery.trim() !== '' || statusFilter !== 'all';
+		if (typeof window !== 'undefined' && total > 0) {
+			clearTimeout(announceTimer);
+			announceTimer = setTimeout(() => {
+				liveAnnouncement = hasFilters
+					? `Showing ${count} of ${total} authors`
+					: `Showing all ${total} authors`;
+			}, 300);
+		}
+	}
+
+	onDestroy(() => {
+		clearTimeout(announceTimer);
+	});
+
+	function resetAuthorFilters() {
+		searchQuery = '';
+		statusFilter = 'all';
+	}
 
 	// Author Headshot Cropper Modal state
 	let cropModalOpen = false;
@@ -470,62 +647,232 @@
 
 		<!-- Existing Authors Display -->
 		{#if existingAuthors.length > 0}
-			<div class="mt-8 bg-white rounded-lg shadow-md p-6">
-				<div class="text-2xl font-bold mb-4">Existing Authors:</div>
-				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-					{#each existingAuthors as author}
-						<div
-							class="border rounded-lg p-4 bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors"
-							on:click={() => selectAuthor(author)}
+			<section class="mt-8 bg-white rounded-lg shadow-md p-6">
+				<div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+					<h2 class="text-2xl font-bold text-gray-900">Existing Authors</h2>
+					<div class="text-sm text-gray-600 tabular-nums">
+						{#if searchQuery.trim() || statusFilter !== 'all'}
+							Showing {filteredAuthors.length} of {existingAuthors.length}
+						{:else}
+							{existingAuthors.length} total
+						{/if}
+					</div>
+				</div>
+
+				<!-- Live Search & Status Filters -->
+				<search class="mb-4 space-y-3">
+					<div class="flex flex-col gap-1">
+						<label for="author-search" class="text-sm font-medium text-gray-700">
+							Filter by author name or role
+						</label>
+						<div class="relative flex items-center">
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 20 20"
+								fill="currentColor"
+								class="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none"
+							>
+								<path
+									fill-rule="evenodd"
+									d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+									clip-rule="evenodd"
+								/>
+							</svg>
+							<input
+								id="author-search"
+								name="author-search"
+								type="search"
+								bind:value={searchQuery}
+								placeholder="Search by name or title..."
+								autocorrect="off"
+								autocapitalize="none"
+								spellcheck={false}
+								enterkeyhint="search"
+								aria-describedby={compiledSearch.isFallback ? 'author-search-hint' : undefined}
+								class="author-search-input w-full rounded-lg border border-gray-400 bg-white pl-9 pr-16 py-2 text-gray-900 placeholder:text-gray-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#315bb0]"
+							/>
+							{#if searchQuery}
+								<button
+									type="button"
+									on:click={() => (searchQuery = '')}
+									class="absolute right-2 px-2 py-1 min-h-[28px] text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#315bb0]"
+								>
+									Clear
+								</button>
+							{/if}
+						</div>
+						{#if compiledSearch.isFallback}
+							<p id="author-search-hint" class="text-xs text-amber-700">
+								Incomplete regex — matching as literal text.
+							</p>
+						{/if}
+					</div>
+
+					<!-- Status Filter Pills -->
+					<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by member status">
+						{#each statusFilterOptions as option}
+							<button
+								type="button"
+								aria-pressed={statusFilter === option.value}
+								on:click={() => (statusFilter = option.value)}
+								class="inline-flex items-center gap-1.5 px-3 py-1 min-h-[32px] rounded-full text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#315bb0] {statusFilter ===
+								option.value
+									? 'bg-[#315bb0] text-white'
+									: 'bg-gray-100 text-gray-700 hover:bg-gray-200'}"
+							>
+								<span>{option.label}</span>
+								<span
+									class="tabular-nums {statusFilter === option.value
+										? 'text-blue-100'
+										: 'text-gray-500'}"
+								>
+									({statusCounts[option.value]})
+								</span>
+							</button>
+						{/each}
+					</div>
+				</search>
+
+				<div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+					{liveAnnouncement}
+				</div>
+
+				<!-- Condensed Clickable Author List -->
+				{#if filteredAuthors.length > 0}
+					<div class="border border-gray-200 rounded-lg overflow-hidden">
+						<ul
+							role="list"
+							class="divide-y divide-gray-200 max-h-[32rem] overflow-y-auto bg-white"
 						>
-							<div class="flex items-center gap-3 mb-2">
-								{#if author.pfpUrl}
-									<img
-										src={author.pfpUrl}
-										alt="Profile"
-										class="w-12 h-12 rounded-full object-cover"
-									/>
-								{:else if author.pfp}
-									<img src={author.pfp} alt="Profile" class="w-12 h-12 rounded-full object-cover" />
-								{:else}
-									<div class="w-12 h-12 rounded-full bg-gray-300 flex items-center justify-center">
-										<span class="text-gray-600 font-bold">{author.name.charAt(0)}</span>
-									</div>
-								{/if}
-								<div class="flex-1">
-									<div class="flex items-center gap-2">
-										<div class="font-semibold">{author.name}</div>
-										{#if author.currentAuthor === "past member"}
-											<span class="badge badge-outline badge-sm text-gray-500">Past</span>
-										{:else if author.currentAuthor === "board"}
-											<span class="badge badge-primary badge-sm text-yellow-500">Board</span>
+							{#each filteredAuthors as author (author.id)}
+								{@const isSelected = selectedAuthor?.id === author.id}
+								{@const articleCount = author.articles?.length || 0}
+								{@const normalizedStatus = normalizeAuthorStatus(author.currentAuthor)}
+								<li
+									class="flex items-center transition-colors {isSelected
+										? 'bg-blue-50'
+										: 'hover:bg-gray-50'}"
+								>
+									<button
+										type="button"
+										aria-current={isSelected ? 'true' : undefined}
+										on:click={() => selectAuthor(author)}
+										class="flex-1 min-w-0 flex items-center gap-3 px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#315bb0]"
+									>
+										<!-- Compact Avatar -->
+										{#if author.pfpUrl}
+											<img
+												src={author.pfpUrl}
+												alt=""
+												class="w-8 h-8 rounded-full object-cover shrink-0 bg-gray-100"
+											/>
+										{:else if author.pfp}
+											<img
+												src={author.pfp}
+												alt=""
+												class="w-8 h-8 rounded-full object-cover shrink-0 bg-gray-100"
+											/>
 										{:else}
-											<span class="badge badge-primary badge-sm">Current</span>
+											<div
+												aria-hidden="true"
+												class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0"
+											>
+												<span class="text-gray-700 text-xs font-semibold">
+													{(author.name || '?').charAt(0).toUpperCase()}
+												</span>
+											</div>
+										{/if}
+
+										<!-- Name + Title -->
+										<div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
+											<span class="font-medium text-sm text-gray-900 truncate">
+												{#each getHighlightParts(author.name || 'Unnamed', compiledSearch) as part}
+													{#if part.match}
+														<mark class="bg-yellow-200 text-inherit rounded-sm px-0.5"
+															>{part.text}</mark
+														>
+													{:else}
+														{part.text}
+													{/if}
+												{/each}
+											</span>
+											{#if author.title}
+												<span aria-hidden="true" class="hidden sm:inline text-gray-300">·</span>
+												<span class="text-xs sm:text-sm text-gray-500 truncate">
+													{#each getHighlightParts(author.title, compiledSearch) as part}
+														{#if part.match}
+															<mark class="bg-yellow-200 text-inherit rounded-sm px-0.5"
+																>{part.text}</mark
+															>
+														{:else}
+															{part.text}
+														{/if}
+													{/each}
+												</span>
+											{/if}
+										</div>
+
+										<!-- Status Badge -->
+										<div class="shrink-0">
+											{#if normalizedStatus === 'past member'}
+												<span class="badge badge-outline badge-sm text-gray-500">Past</span>
+											{:else if normalizedStatus === 'board'}
+												<span class="badge badge-primary badge-sm text-yellow-400">Board</span>
+											{:else}
+												<span class="badge badge-primary badge-sm">Current</span>
+											{/if}
+										</div>
+
+										<!-- Article Count -->
+										<span
+											class="shrink-0 text-xs text-gray-600 tabular-nums w-16 sm:w-20 text-right"
+										>
+											{articleCount}
+											{articleCount === 1 ? 'article' : 'articles'}
+										</span>
+									</button>
+
+									<!-- LinkedIn Link (sibling of button for valid semantics & independent click) -->
+									<div class="shrink-0 pr-3 pl-1">
+										{#if author.linkedin}
+											<a
+												href={author.linkedin}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="inline-flex items-center justify-center min-h-[32px] min-w-[32px] px-2 rounded text-xs font-medium text-[#315bb0] hover:bg-blue-100 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#315bb0]"
+											>
+												LinkedIn<span class="sr-only"> profile for {author.name}</span>
+											</a>
+										{:else}
+											<span
+												aria-hidden="true"
+												class="inline-flex items-center justify-center min-h-[32px] w-[66px] text-xs text-gray-300 select-none"
+											>
+												—
+											</span>
 										{/if}
 									</div>
-									<div class="text-sm text-gray-600">{author.title}</div>
-								</div>
-							</div>
-							{#if author.linkedin}
-								<div class="text-sm text-blue-600 mb-2">
-									<a
-										href={author.linkedin}
-										target="_blank"
-										rel="noopener noreferrer"
-										on:click|stopPropagation>LinkedIn</a
-									>
-								</div>
-							{/if}
-							{#if author.articles && author.articles.length > 0}
-								<div class="text-sm text-gray-600">
-									Articles: {author.articles.length}
-								</div>
-							{/if}
-							<div class="text-xs text-gray-500 mt-2">Click to edit</div>
-						</div>
-					{/each}
-				</div>
-			</div>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else}
+					<div class="border border-dashed border-gray-300 rounded-lg p-6 text-center">
+						<p class="text-sm text-gray-600">
+							No authors match your current filter{searchQuery.trim()
+								? ` (“${searchQuery.trim()}”)`
+								: ''}.
+						</p>
+						<button
+							type="button"
+							on:click={resetAuthorFilters}
+							class="mt-3 inline-flex items-center justify-center px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-medium bg-gray-100 text-gray-800 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#315bb0]"
+						>
+							Reset filters
+						</button>
+					</div>
+				{/if}
+			</section>
 		{/if}
 	</div>
 </div>
@@ -548,5 +895,10 @@
 	.file-input {
 		height: 40px !important;
 		min-height: 10px !important;
+	}
+	.author-search-input {
+		font: inherit;
+		font-size: max(1rem, 1em);
+		min-height: 44px;
 	}
 </style>
