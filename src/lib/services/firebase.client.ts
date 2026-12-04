@@ -95,8 +95,10 @@ export async function addArticle(articlePreview : ArticlePreview, content : Cont
             }
         }
 
-        // Handle authors array - resolve single or comma-separated author names
-        const authorsArray = await resolveAuthors(articlePreview.authors, articlePreview.author);
+        // Use explicitly selected author IDs when given; otherwise resolve from the legacy name string
+        const authorsArray = articlePreview.authors?.length
+            ? articlePreview.authors
+            : await resolveAuthors([], articlePreview.author);
 
         // Add doc to Firestore
         const processedPreview = {

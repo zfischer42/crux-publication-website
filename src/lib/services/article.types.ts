@@ -4,7 +4,7 @@ export interface ArticlePreview {
     author      : string, // Legacy field - keep for backward compatibility
     authors    ?: string[], // Array of author IDs
     date        : Date,
-    categories  : Category[],
+    categories  : string[], // Standard Category values, plus any custom ones added in the editor
     description : string,
     image       : Content,
     likes      ?: number,

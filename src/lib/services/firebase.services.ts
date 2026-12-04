@@ -60,6 +60,35 @@ export async function getAuthorIdByName(authorName: string): Promise<string | nu
     return authorNameToIdCache.get(authorName.trim().toLowerCase()) || null;
 }
 
+export interface AuthorOption {
+    id: string,
+    name: string,
+    currentAuthor: string, // 'board' | 'general member' | 'past member'
+}
+
+/**
+ * Get every author in the 'authors' collection, sorted by name.
+ * Authors without a status are treated as general members (same default as the authors editor).
+ */
+export async function getAllAuthors(): Promise<AuthorOption[]> {
+    try {
+        const authorsSnap = await getDocs(collection(db, 'authors'));
+        return authorsSnap.docs
+            .map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    name: data.name || doc.id,
+                    currentAuthor: data.currentAuthor ?? 'general member',
+                };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name));
+    } catch (error) {
+        console.error('Error fetching authors:', error);
+        return [];
+    }
+}
+
 /**
  * Parse an author string (potentially containing multiple collaborators separated by ',', '&', or 'and')
  * and merge resolved author IDs with any existing author IDs on the article.

@@ -38,6 +38,139 @@
 	$: targetWidth = preset === 'author-pfp' ? 512 : 1600;
 	$: targetHeight = preset === 'author-pfp' ? 512 : 1200;
 
+	// ---- Free-form crop (article content images) ----
+	// Cover photos and headshots use the fixed pan/zoom grid above because cards expect
+	// those shapes. Images inside an article can be any shape, so they get a crop box
+	// over the full image instead.
+	$: freeCrop = preset === 'article-content';
+
+	const MAX_OUTPUT_WIDTH = 1600;
+	const MAX_OUTPUT_HEIGHT = 2400;
+	const MIN_CROP = 0.05; // Smallest crop box, as a fraction of the image
+
+	type CropRect = { x: number; y: number; w: number; h: number }; // Fractions of the image (0-1)
+	type CropMode = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+	const CROP_HANDLES: { mode: CropMode; style: string; cursor: string }[] = [
+		{ mode: 'nw', style: 'left: 0; top: 0;', cursor: 'nwse-resize' },
+		{ mode: 'n', style: 'left: 50%; top: 0;', cursor: 'ns-resize' },
+		{ mode: 'ne', style: 'left: 100%; top: 0;', cursor: 'nesw-resize' },
+		{ mode: 'e', style: 'left: 100%; top: 50%;', cursor: 'ew-resize' },
+		{ mode: 'se', style: 'left: 100%; top: 100%;', cursor: 'nwse-resize' },
+		{ mode: 's', style: 'left: 50%; top: 100%;', cursor: 'ns-resize' },
+		{ mode: 'sw', style: 'left: 0; top: 100%;', cursor: 'nesw-resize' },
+		{ mode: 'w', style: 'left: 0; top: 50%;', cursor: 'ew-resize' }
+	];
+
+	let crop: CropRect = { x: 0, y: 0, w: 1, h: 1 };
+	let cropStageEl: HTMLDivElement;
+	let cropMode: CropMode | null = null;
+	let cropStart: CropRect = crop;
+	let cropPointerStartX = 0;
+	let cropPointerStartY = 0;
+
+	$: cropOutput = getCropOutputSize(crop, naturalWidth, naturalHeight);
+
+	function getCropOutputSize(rect: CropRect, natW: number, natH: number) {
+		const srcW = rect.w * natW;
+		const srcH = rect.h * natH;
+		if (!srcW || !srcH) return { width: 0, height: 0 };
+		// Only ever scale down, never up
+		const scale = Math.min(1, MAX_OUTPUT_WIDTH / srcW, MAX_OUTPUT_HEIGHT / srcH);
+		return { width: Math.round(srcW * scale), height: Math.round(srcH * scale) };
+	}
+
+	function resetCrop() {
+		crop = { x: 0, y: 0, w: 1, h: 1 };
+	}
+
+	function startCropDrag(event: PointerEvent, mode: CropMode) {
+		event.preventDefault();
+		event.stopPropagation();
+		cropMode = mode;
+		cropStart = { ...crop };
+		cropPointerStartX = event.clientX;
+		cropPointerStartY = event.clientY;
+		cropStageEl?.setPointerCapture(event.pointerId);
+	}
+
+	function handleCropPointerMove(event: PointerEvent) {
+		if (!cropMode || !cropStageEl) return;
+		const rect = cropStageEl.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+
+		const dx = (event.clientX - cropPointerStartX) / rect.width;
+		const dy = (event.clientY - cropPointerStartY) / rect.height;
+		const { x, y, w, h } = cropStart;
+		const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+		const next = { ...cropStart };
+
+		if (cropMode === 'move') {
+			next.x = clamp(x + dx, 0, 1 - w);
+			next.y = clamp(y + dy, 0, 1 - h);
+		} else {
+			if (cropMode.includes('w')) {
+				next.x = clamp(x + dx, 0, x + w - MIN_CROP);
+				next.w = x + w - next.x;
+			}
+			if (cropMode.includes('e')) {
+				next.w = clamp(w + dx, MIN_CROP, 1 - x);
+			}
+			if (cropMode.includes('n')) {
+				next.y = clamp(y + dy, 0, y + h - MIN_CROP);
+				next.h = y + h - next.y;
+			}
+			if (cropMode.includes('s')) {
+				next.h = clamp(h + dy, MIN_CROP, 1 - y);
+			}
+		}
+		crop = next;
+	}
+
+	function handleCropPointerUp(event: PointerEvent) {
+		if (!cropMode) return;
+		cropMode = null;
+		try {
+			cropStageEl?.releasePointerCapture(event.pointerId);
+		} catch {
+			// Ignore if not captured
+		}
+	}
+
+	/** Draw the cropped region of the original image at full resolution (capped). */
+	function renderFreeCrop(): HTMLCanvasElement | null {
+		if (!loadedImage || !imageLoaded) return null;
+		const { width, height } = cropOutput;
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+		ctx.fillStyle = '#ffffff'; // JPEG has no transparency
+		ctx.fillRect(0, 0, width, height);
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(
+			loadedImage,
+			crop.x * naturalWidth,
+			crop.y * naturalHeight,
+			crop.w * naturalWidth,
+			crop.h * naturalHeight,
+			0,
+			0,
+			width,
+			height
+		);
+		return canvas;
+	}
+
+	/** The canvas holding the final image for whichever mode is active. */
+	function getOutputCanvas(): HTMLCanvasElement | null {
+		if (freeCrop) return renderFreeCrop();
+		drawCanvas();
+		return canvasEl ?? null;
+	}
+
 	// Reload image whenever modal opens with a source
 	$: if (open && imageSrc) {
 		loadSourceImage(imageSrc);
@@ -47,6 +180,7 @@
 		imageLoaded = false;
 		loadError = false;
 		activeTab = 'crop';
+		resetCrop();
 		zoom = 1;
 		panX = 0;
 		panY = 0;
@@ -130,9 +264,9 @@
 	}
 
 	function switchToPreviewTab() {
-		drawCanvas();
-		if (canvasEl) {
-			previewDataUrl = canvasEl.toDataURL('image/jpeg', 0.92);
+		const output = getOutputCanvas();
+		if (output) {
+			previewDataUrl = output.toDataURL('image/jpeg', 0.92);
 		}
 		activeTab = 'preview';
 	}
@@ -187,14 +321,14 @@
 	}
 
 	async function handleConfirm() {
-		if (!canvasEl || !imageLoaded) return;
+		const output = getOutputCanvas();
+		if (!output) return;
 		exporting = true;
-		drawCanvas();
 
 		const baseName = fileName.replace(/\.[^/.]+$/, '') || 'image';
 		const finalFileName = `${baseName}.jpg`;
 
-		canvasEl.toBlob(
+		output.toBlob(
 			(blob) => {
 				exporting = false;
 				if (!blob) return;
@@ -207,8 +341,8 @@
 					file: croppedFile,
 					url,
 					fileName: finalFileName,
-					width: targetWidth,
-					height: targetHeight
+					width: output.width,
+					height: output.height
 				});
 			},
 			'image/jpeg',
@@ -240,11 +374,16 @@
 						{:else if preset === 'article-cover'}
 							Fit Article Cover Photo to Grid
 						{:else}
-							Fit Article Image to Grid
+							Crop Article Image
 						{/if}
 					</h2>
 					<p class="text-xs text-gray-600 mt-0.5">
-						Drag and zoom to position the image inside the grid, then check the preview on site.
+						{#if freeCrop}
+							Drag the corners or edges to crop, drag inside the box to move it, then check the
+							preview on site.
+						{:else}
+							Drag and zoom to position the image inside the grid, then check the preview on site.
+						{/if}
 					</p>
 				</div>
 
@@ -258,7 +397,7 @@
 								: 'btn-ghost text-gray-700'}"
 							on:click={() => (activeTab = 'crop')}
 						>
-							1. Fit Grid
+							1. {freeCrop ? 'Crop' : 'Fit Grid'}
 						</button>
 						<button
 							type="button"
@@ -280,88 +419,157 @@
 						Could not load this image for cropping. Please try selecting another image file.
 					</div>
 				{:else}
-					<!-- Interactive Grid Canvas (kept mounted in DOM, hidden when on preview tab) -->
-					<div class:hidden={activeTab !== 'crop'} class="space-y-3">
-						<div
-							class="relative mx-auto bg-zinc-900 rounded-lg overflow-hidden shadow-inner select-none flex items-center justify-center border-2 border-zinc-700"
-							style="max-width: {preset === 'author-pfp' ? '400px' : '640px'}; aspect-ratio: {targetWidth} / {targetHeight};"
-						>
-							<canvas
-								bind:this={canvasEl}
-								class="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
-								on:pointerdown={handlePointerDown}
-								on:pointermove={handlePointerMove}
-								on:pointerup={handlePointerUp}
-								on:pointercancel={handlePointerUp}
-								on:wheel={handleWheel}
-							></canvas>
+					{#if freeCrop}
+						<!-- Free-form crop over the full image (kept mounted, hidden on preview tab) -->
+						<div class:hidden={activeTab !== 'crop'} class="space-y-3">
+							{#if imageLoaded}
+								<div
+									bind:this={cropStageEl}
+									class="relative mx-auto overflow-hidden rounded-lg bg-zinc-900 select-none touch-none"
+									style="width: min(100%, 640px, calc(55vh * {naturalWidth /
+										naturalHeight})); aspect-ratio: {naturalWidth} / {naturalHeight};"
+									on:pointermove={handleCropPointerMove}
+									on:pointerup={handleCropPointerUp}
+									on:pointercancel={handleCropPointerUp}
+								>
+									<img
+										src={imageSrc}
+										alt="Crop source"
+										class="block w-full h-full pointer-events-none"
+										draggable="false"
+									/>
 
-							<!-- 3x3 Rule-of-Thirds Grid Overlay (Always On) -->
-							<div class="pointer-events-none absolute inset-0">
-								<!-- Vertical thirds -->
-								<div
-									class="absolute top-0 bottom-0 left-1/3 border-l border-white/60 shadow-sm"
-								></div>
-								<div
-									class="absolute top-0 bottom-0 left-2/3 border-l border-white/60 shadow-sm"
-								></div>
-								<!-- Horizontal thirds -->
-								<div
-									class="absolute left-0 right-0 top-1/3 border-t border-white/60 shadow-sm"
-								></div>
-								<div
-									class="absolute left-0 right-0 top-2/3 border-t border-white/60 shadow-sm"
-								></div>
-								<!-- Outer frame border -->
-								<div class="absolute inset-0 border-2 border-white/80"></div>
+									<!-- Crop box; the huge shadow dims everything outside it -->
+									<div
+										class="absolute border-2 border-white cursor-move shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
+										style="left: {crop.x * 100}%; top: {crop.y * 100}%; width: {crop.w *
+											100}%; height: {crop.h * 100}%;"
+										role="presentation"
+										on:pointerdown={(e) => startCropDrag(e, 'move')}
+									>
+										<!-- Rule-of-thirds guides -->
+										<div class="pointer-events-none absolute inset-0">
+											<div class="absolute top-0 bottom-0 left-1/3 border-l border-white/50"></div>
+											<div class="absolute top-0 bottom-0 left-2/3 border-l border-white/50"></div>
+											<div class="absolute left-0 right-0 top-1/3 border-t border-white/50"></div>
+											<div class="absolute left-0 right-0 top-2/3 border-t border-white/50"></div>
+										</div>
+
+										{#each CROP_HANDLES as handle (handle.mode)}
+											<div
+												class="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-zinc-700 bg-white shadow"
+												style="{handle.style} cursor: {handle.cursor};"
+												role="presentation"
+												on:pointerdown={(e) => startCropDrag(e, handle.mode)}
+											></div>
+										{/each}
+									</div>
+								</div>
+							{:else if !loadError}
+								<div class="py-16 text-center text-sm text-gray-500">Loading image…</div>
+							{/if}
+
+							<div class="flex items-center justify-center gap-4 pt-1">
+								<span class="text-xs font-medium text-gray-600">
+									Output: {cropOutput.width} × {cropOutput.height}px
+								</span>
+								<button
+									type="button"
+									class="btn btn-xs btn-outline text-gray-700"
+									on:click={resetCrop}
+								>
+									Reset crop
+								</button>
+							</div>
+						</div>
+					{:else}
+						<!-- Interactive Grid Canvas (kept mounted in DOM, hidden when on preview tab) -->
+						<div class:hidden={activeTab !== 'crop'} class="space-y-3">
+							<div
+								class="relative mx-auto bg-zinc-900 rounded-lg overflow-hidden shadow-inner select-none flex items-center justify-center border-2 border-zinc-700"
+								style="max-width: {preset === 'author-pfp'
+									? '400px'
+									: '640px'}; aspect-ratio: {targetWidth} / {targetHeight};"
+							>
+								<canvas
+									bind:this={canvasEl}
+									class="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
+									on:pointerdown={handlePointerDown}
+									on:pointermove={handlePointerMove}
+									on:pointerup={handlePointerUp}
+									on:pointercancel={handlePointerUp}
+									on:wheel={handleWheel}
+								></canvas>
+
+								<!-- 3x3 Rule-of-Thirds Grid Overlay (Always On) -->
+								<div class="pointer-events-none absolute inset-0">
+									<!-- Vertical thirds -->
+									<div
+										class="absolute top-0 bottom-0 left-1/3 border-l border-white/60 shadow-sm"
+									></div>
+									<div
+										class="absolute top-0 bottom-0 left-2/3 border-l border-white/60 shadow-sm"
+									></div>
+									<!-- Horizontal thirds -->
+									<div
+										class="absolute left-0 right-0 top-1/3 border-t border-white/60 shadow-sm"
+									></div>
+									<div
+										class="absolute left-0 right-0 top-2/3 border-t border-white/60 shadow-sm"
+									></div>
+									<!-- Outer frame border -->
+									<div class="absolute inset-0 border-2 border-white/80"></div>
+								</div>
+
+								<!-- Author Circular Headshot Guide -->
+								{#if preset === 'author-pfp'}
+									<div
+										class="pointer-events-none absolute inset-0 flex items-center justify-center"
+									>
+										<div
+											class="w-full h-full rounded-full border-2 border-dashed border-cyan-300 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
+										></div>
+									</div>
+								{:else if preset === 'article-cover'}
+									<!-- Banner Safe Zone for Wide Cards (cover photos only) -->
+									<div class="pointer-events-none absolute inset-0 flex flex-col justify-between">
+										<div
+											class="w-full h-[16.67%] bg-black/35 border-b border-dashed border-cyan-300"
+										></div>
+										<div
+											class="w-full h-[16.67%] bg-black/35 border-t border-dashed border-cyan-300"
+										></div>
+									</div>
+								{/if}
 							</div>
 
-							<!-- Author Circular Headshot Guide -->
-							{#if preset === 'author-pfp'}
-								<div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-									<div
-										class="w-full h-full rounded-full border-2 border-dashed border-cyan-300 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
-									></div>
-								</div>
-							{:else}
-								<!-- Banner Safe Zone for Wide Cards (Always On for Article Images) -->
-								<div class="pointer-events-none absolute inset-0 flex flex-col justify-between">
-									<div
-										class="w-full h-[16.67%] bg-black/35 border-b border-dashed border-cyan-300"
-									></div>
-									<div
-										class="w-full h-[16.67%] bg-black/35 border-t border-dashed border-cyan-300"
-									></div>
-								</div>
-							{/if}
+							<!-- Zoom Slider & Reset -->
+							<div class="flex items-center justify-center gap-4 max-w-lg mx-auto pt-1">
+								<span class="text-xs font-medium text-gray-600 w-16">Zoom: {zoom.toFixed(2)}×</span>
+								<input
+									type="range"
+									min="1"
+									max="3"
+									step="0.02"
+									bind:value={zoom}
+									on:input={() => {
+										const clamped = clampPan(panX, panY, zoom);
+										panX = clamped.x;
+										panY = clamped.y;
+										drawCanvas();
+									}}
+									class="range range-xs range-primary flex-1"
+								/>
+								<button
+									type="button"
+									class="btn btn-xs btn-outline text-gray-700"
+									on:click={resetTransform}
+								>
+									Reset
+								</button>
+							</div>
 						</div>
-
-						<!-- Zoom Slider & Reset -->
-						<div class="flex items-center justify-center gap-4 max-w-lg mx-auto pt-1">
-							<span class="text-xs font-medium text-gray-600 w-16">Zoom: {zoom.toFixed(2)}×</span>
-							<input
-								type="range"
-								min="1"
-								max="3"
-								step="0.02"
-								bind:value={zoom}
-								on:input={() => {
-									const clamped = clampPan(panX, panY, zoom);
-									panX = clamped.x;
-									panY = clamped.y;
-									drawCanvas();
-								}}
-								class="range range-xs range-primary flex-1"
-							/>
-							<button
-								type="button"
-								class="btn btn-xs btn-outline text-gray-700"
-								on:click={resetTransform}
-							>
-								Reset
-							</button>
-						</div>
-					</div>
+					{/if}
 
 					<!-- Visual Quality Preview Tab -->
 					{#if activeTab === 'preview'}
@@ -471,7 +679,9 @@
 										<img
 											src={previewDataUrl}
 											alt="Enlarged article preview"
-											class="w-full max-w-2xl mx-auto object-contain rounded border"
+											class="mx-auto object-contain rounded border {freeCrop
+												? 'block w-auto h-auto max-w-full max-h-[70vh]'
+												: 'w-full max-w-2xl'}"
 										/>
 									</div>
 								</div>

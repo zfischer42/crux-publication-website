@@ -106,8 +106,9 @@
 				{#if content.type === 'image'}
 					<!-- IMAGE -->
 					<div class="mb-7">
+						<!-- Natural aspect ratio: full column width, but tall images are capped and centered -->
 						<OptimizedImage
-							class="w-full object-cover mx-0"
+							class="block mx-auto w-auto h-auto max-w-full max-h-[80vh] object-contain"
 							src={content?.src}
 							alt={'Image'}
 							width={700}

@@ -8,6 +8,8 @@
 	import type { Article, Content } from '$lib/services/article.types';
 	import Editor from '@tinymce/tinymce-svelte';
 	import ImageCropperModal from '$lib/components/ImageCropperModal.svelte';
+	import MultiSelect from '$lib/components/MultiSelect.svelte';
+	import type { MultiSelectOption } from '$lib/components/MultiSelect.svelte';
 
 	// DATA MANAGEMENT
 	export let data;
@@ -20,21 +22,77 @@
 	let articleStatus = 'Changes pending';
 	let newSlug = '';
 	let newTitle = 'This is a title';
-	let newAuthor = 'John Author';
+	let newAuthors: string[] = []; // Selected author IDs
 
-	// Initialize with current date in MM/DD/YYYY format
+	// Date input values are YYYY-MM-DD in local time
+	function toDateInputValue(date: Date): string {
+		const month = (date.getMonth() + 1).toString().padStart(2, '0');
+		const day = date.getDate().toString().padStart(2, '0');
+		return `${date.getFullYear()}-${month}-${day}`;
+	}
+
+	// Parse as a local date (new Date('YYYY-MM-DD') would be UTC midnight, i.e. the previous day in the US)
+	function fromDateInputValue(value: string): Date {
+		const [year, month, day] = value.split('-').map(Number);
+		return new Date(year, month - 1, day);
+	}
+
 	function getCurrentDateString(): string {
-		const now = new Date();
-		const month = (now.getMonth() + 1).toString().padStart(2, '0');
-		const day = now.getDate().toString().padStart(2, '0');
-		const year = now.getFullYear();
-		return `${month}/${day}/${year}`;
+		return toDateInputValue(new Date());
+	}
+
+	function authorName(id: string): string {
+		return data.authors.find((a) => a.id === id)?.name ?? id;
 	}
 
 	let newDate = getCurrentDateString();
-	let newCategories = [];
-	const categories = ['Business', 'Technology', 'Science'];
-	let otherCategory = ''; // Store the value for "Other" input
+	let newCategories: string[] = [];
+
+	// Authors: only current members are offered; past members stay labeled on existing articles
+	const authorOptions: MultiSelectOption[] = data.authors.map((a) => ({
+		value: a.id,
+		label: a.name,
+		hint: a.currentAuthor === 'board' ? 'Board' : undefined,
+		hidden: a.currentAuthor === 'past member'
+	}));
+
+	// Categories: the site's standard ones plus any already used on an article.
+	// New ones typed into the picker are saved with the article and show up here afterwards.
+	const STANDARD_CATEGORIES = [
+		'Business',
+		'Technology',
+		'Science',
+		'OpEd',
+		'Creative',
+		'Commentary'
+	];
+	const HIDDEN_CATEGORIES = ['All', 'Other']; // 'All' is a filter; 'Other' was a legacy placeholder
+
+	function countCategoryUsage(): Map<string, number> {
+		const counts = new Map<string, number>();
+		for (const article of data.articles) {
+			for (const category of article.categories ?? []) {
+				counts.set(category, (counts.get(category) ?? 0) + 1);
+			}
+		}
+		return counts;
+	}
+
+	const categoryUsage = countCategoryUsage();
+	let knownCategories = [...new Set([...STANDARD_CATEGORIES, ...categoryUsage.keys()])];
+	// Remember categories created this session so they stay in the list if deselected
+	$: knownCategories = [...new Set([...knownCategories, ...newCategories])];
+	$: categoryOptions = knownCategories
+		.map((c) => {
+			const count = categoryUsage.get(c) ?? 0;
+			return {
+				value: c,
+				label: c,
+				hint: count ? `${count} article${count === 1 ? '' : 's'}` : 'new',
+				hidden: HIDDEN_CATEGORIES.includes(c)
+			};
+		})
+		.sort((a, b) => a.label.localeCompare(b.label));
 
 	let newDescription = 'This is a description';
 
@@ -82,23 +140,6 @@
 	// Add anything
 	function addContent(contentType: string) {
 		fields = [...fields, { type: contentType }];
-	}
-
-	// Toggle categories
-	function toggleCategory(category) {
-		if (newCategories.includes(category)) {
-			// Remove the category if already selected
-			newCategories = newCategories.filter((c) => c !== category);
-		} else {
-			// Add the category if not already selected
-			newCategories = [...newCategories, category];
-		}
-	}
-	function handleOtherOptionChange(event) {
-		otherCategory = event.target.value;
-		if (!newCategories.includes('Other')) {
-			newCategories = [...newCategories, 'Other'];
-		}
 	}
 
 	// Data changes within a Paragraph box
@@ -198,8 +239,9 @@
 		const articlePreview = {
 			slug: newSlug,
 			title: newTitle,
-			author: newAuthor,
-			date: newDate,
+			author: newAuthors.map(authorName).join(', '), // Legacy display field
+			authors: newAuthors,
+			date: fromDateInputValue(newDate),
 			categories: newCategories,
 			description: newDescription,
 			image: newImage
@@ -226,13 +268,13 @@
 		if (!newTitle) {
 			errorMessages.push('Title field is invalid');
 		}
-		if (!newAuthor) {
+		if (newAuthors.length === 0) {
 			errorMessages.push('Author field is invalid');
 		}
 		if (!newDate) {
 			errorMessages.push('Date field is invalid');
 		}
-		if (!newCategories) {
+		if (newCategories.length === 0) {
 			errorMessages.push('Category field is invalid');
 		}
 		if (!newDescription) {
@@ -285,19 +327,16 @@
 					Title:
 					<input bind:value={newTitle} type="text" class="grow" placeholder="Grapes of Wrath" />
 				</label>
-				<label class="input input-bordered flex items-center gap-2">
-					Author:
-					<input bind:value={newAuthor} type="text" class="grow" placeholder="John Steinbeck" />
-				</label>
+				<MultiSelect
+					label="Author:"
+					options={authorOptions}
+					bind:selected={newAuthors}
+					placeholder="Search members…"
+					placeholderMore="Add another author…"
+				/>
 				<label class="input input-bordered flex items-center gap-2">
 					Date:
-					<input
-						bind:value={newDate}
-						type="text"
-						class="grow"
-						placeholder="April 14, 1939"
-						on:blur={ensureDateIsSet}
-					/>
+					<input bind:value={newDate} type="date" class="grow" on:blur={ensureDateIsSet} />
 				</label>
 				<label class="input input-bordered flex items-center gap-2">
 					Description:
@@ -309,41 +348,15 @@
 					/>
 				</label>
 
-				<div class="flex flex-col space-y-2 mt-2">
-					{#each categories as category}
-						<label class="flex items-center space-x-2">
-							<input
-								type="checkbox"
-								value={category}
-								checked={newCategories.includes(category)}
-								on:change={() => toggleCategory(category)}
-								class="checkbox checkbox-bordered"
-							/>
-							<span>{category}</span>
-						</label>
-					{/each}
-
-					<!-- Other option -->
-					<label class="flex items-center space-x-2">
-						<input
-							type="checkbox"
-							value="Other"
-							checked={newCategories.includes('Other')}
-							on:change={() => toggleCategory('Other')}
-							class="checkbox checkbox-bordered"
-						/>
-						<span>Other</span>
-					</label>
-
-					{#if newCategories.includes('Other')}
-						<input
-							type="text"
-							bind:value={otherCategory}
-							placeholder="Please specify"
-							class="input input-bordered w-full mt-2"
-							on:input={handleOtherOptionChange}
-						/>
-					{/if}
+				<div>
+					<MultiSelect
+						label="Categories:"
+						options={categoryOptions}
+						bind:selected={newCategories}
+						placeholder="Search or add a category…"
+						placeholderMore="Add another category…"
+						allowCreate
+					/>
 				</div>
 
 				<div>
@@ -484,8 +497,8 @@
 								{#if field.src}
 									<img
 										src={field.src}
-										alt="Title img"
-										class="w-1/3 m-5 aspect-[4/3] object-cover rounded-md"
+										alt="Article img"
+										class="max-w-[33%] max-h-80 w-auto h-auto m-5 object-contain rounded-md"
 									/>
 								{/if}
 							</div>
@@ -617,17 +630,9 @@
 								selectedArticle = article.title;
 								newSlug = article.slug;
 								newTitle = article.title;
-								newAuthor = article.author;
-								// Convert Date object to MM/DD/YYYY string format for the form
-								if (article.date instanceof Date) {
-									const month = (article.date.getMonth() + 1).toString().padStart(2, '0');
-									const day = article.date.getDate().toString().padStart(2, '0');
-									const year = article.date.getFullYear();
-									newDate = `${month}/${day}/${year}`;
-								} else {
-									newDate = article.date;
-								}
-								newCategories = article.categories;
+								newAuthors = article.authors ?? [];
+								newDate = toDateInputValue(new Date(article.date));
+								newCategories = [...(article.categories ?? [])];
 								newDescription = article.description;
 								newImage = article.image;
 								fields = article.content;
