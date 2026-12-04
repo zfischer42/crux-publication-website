@@ -204,7 +204,7 @@ export async function getArticles(category : Category) {
     }
 }
 
-// Get all articles with content for backdoor editing
+// Get all articles with content for admin editing
 export async function getAllArticlesWithContent() {
     try {
         const contentCollection = collection(db, 'article-content');

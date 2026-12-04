@@ -2,7 +2,7 @@
 	import type { ArticlePreview } from '$lib/services/article.types';
 	const LoadingGif = '/Loading.gif';
 	import { dummyArticle, dummyPreview } from '$lib/services/dummy';
-	import AuthorTag from './AuthorTag.svelte';
+	import AuthorTags from './AuthorTags.svelte';
 	import OptimizedImage from './OptimizedImage.svelte';
 
 	export let preview: ArticlePreview = dummyPreview;
@@ -27,15 +27,7 @@
 			</div>
 			<div class="flex flex-row justify-between text-zinc-500">
 				<div class="flex flex-wrap items-center gap-2">
-					{#if preview.authors && preview.authors.length > 0}
-						<div class="flex items-center gap-2">
-							{#each preview.authors as authorId}
-								<AuthorTag {authorId} />
-							{/each}
-						</div>
-					{:else}
-						<b>{preview.author}</b>
-					{/if}
+					<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="font-bold" />
 					<span>{preview.date}</span>
 					<span>•</span>
 					<span class="inline-flex items-center gap-1" title="{(preview.views ?? 0).toLocaleString()} {(preview.views ?? 0) === 1 ? 'view' : 'views'}">

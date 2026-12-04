@@ -26,7 +26,7 @@
 
 	// Navigation
 	function goBack() {
-		goto('/backdoor');
+		goto('/admin');
 	}
 </script>
 

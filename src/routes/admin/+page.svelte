@@ -19,15 +19,15 @@
 
 	// Navigation functions
 	function goToFeatured() {
-		goto('/backdoor/featured');
+		goto('/admin/featured');
 	}
 
 	function goToArticles() {
-		goto('/backdoor/articles');
+		goto('/admin/articles');
 	}
 
 	function goToAuthors() {
-		goto('/backdoor/authors');
+		goto('/admin/authors');
 	}
 
 	function goHome() {
@@ -97,7 +97,7 @@
 		{#if !loggedIn}
 			<!-- Login Form -->
 			<div class="text-center mb-8">
-				<h1 class="text-3xl font-bold text-gray-900">Backdoor Access</h1>
+				<h1 class="text-3xl font-bold text-gray-900">Admin Access</h1>
 				<p class="text-gray-600 mt-2">Please log in to continue</p>
 			</div>
 
@@ -143,7 +143,7 @@
 		{:else}
 			<!-- Navigation Menu -->
 			<div class="text-center mb-8">
-				<h1 class="text-3xl font-bold text-gray-900">Backdoor Dashboard</h1>
+				<h1 class="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
 				<p class="text-gray-600 mt-2">Welcome! Choose a section to manage</p>
 			</div>
 

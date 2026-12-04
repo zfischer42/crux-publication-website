@@ -39,7 +39,7 @@
 			};
 		});
 		if (loggedIn) {
-			goto('/backdoor');
+			goto('/admin');
 		}
 	});
 </script>
@@ -49,7 +49,7 @@
 		<input id="my-drawer-3" type="checkbox" class="drawer-toggle" />
 
 		<div class="drawer-content flex flex-col">
-			{#if !path.startsWith('/backdoor')}
+			{#if !path.startsWith('/admin')}
 				<!-- Navbar -->
 				<div class="navbar bg-zinc-900 w-full p-0 m-0 shadow-lg z-10">
 					<!-- Collapse icon -->
@@ -117,7 +117,7 @@
 			<slot />
 		</div>
 
-		{#if !path.startsWith('/backdoor')}
+		{#if !path.startsWith('/admin')}
 			<!-- Sidebar Drawer -->
 			<div class="drawer-side z-20">
 				<label for="my-drawer-3" aria-label="close sidebar" class="drawer-overlay"></label>
@@ -134,7 +134,7 @@
 		{/if}
 	</div>
 
-	{#if !path.startsWith('/backdoor')}
+	{#if !path.startsWith('/admin')}
 		<FooterComponent></FooterComponent>
 	{/if}
 </div>

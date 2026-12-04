@@ -3,7 +3,7 @@
 	const LoadingGif = '/Loading.gif';
 	import { dummyArticle, dummyPreview } from '$lib/services/dummy';
 	import { FormatDateTime } from '$lib/services/helpers';
-	import AuthorTag from './AuthorTag.svelte';
+	import AuthorTags from './AuthorTags.svelte';
 	import OptimizedImage from './OptimizedImage.svelte';
 
 	export let preview: ArticlePreview = dummyPreview;
@@ -31,15 +31,7 @@
 
 		<!-- Author/date -->
 		<div class="flex flex-row justify-between px-4 pb-3 text-sm md:text-md text-zinc-300">
-			{#if preview.authors && preview.authors.length > 0}
-				<div class="flex items-center gap-2">
-					{#each preview.authors as authorId}
-						<AuthorTag {authorId} />
-					{/each}
-				</div>
-			{:else}
-				<p class="font-semibold">{preview.author}</p>
-			{/if}
+			<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="font-semibold" />
 			<p>{FormatDateTime(preview.date)}</p>
 		</div>
 	</div>

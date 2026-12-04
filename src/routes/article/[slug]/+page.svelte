@@ -4,7 +4,7 @@
 	import ArticlePreviewCard from '$lib/components/ArticlePreviewCard.svelte';
 	import { FormatDateTime } from '$lib/services/helpers';
 	import { incrementArticleViews } from '$lib/services/firebase.services';
-	import AuthorTag from '$lib/components/AuthorTag.svelte';
+	import AuthorTags from '$lib/components/AuthorTags.svelte';
 	import OptimizedImage from '$lib/components/OptimizedImage.svelte';
 
 	export let data: { article: Article } | undefined;
@@ -48,15 +48,7 @@
 		<div
 			class="font-serif flex flex-wrap items-center justify-center gap-2 text-zinc-500 mb-1 text-md md:text-md"
 		>
-			{#if preview.authors && preview.authors.length > 0}
-				<div class="flex items-center gap-2">
-					{#each preview.authors as authorId}
-						<AuthorTag {authorId} />
-					{/each}
-				</div>
-			{:else}
-				<p class="underline">{preview.author}</p>
-			{/if}
+			<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="underline" />
 			<p>•</p>
 			<p>{FormatDateTime(preview.date)}</p>
 			<p>•</p>

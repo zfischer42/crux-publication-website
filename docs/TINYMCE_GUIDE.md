@@ -6,12 +6,12 @@ This document explains how **TinyMCE** is integrated, configured, persisted, and
 
 ## 1. Architecture Overview
 
-TinyMCE is used in the `/backdoor/articles` editor for rich-text paragraph blocks. It uses the official Svelte wrapper (`@tinymce/tinymce-svelte`) paired with a **self-hosted** TinyMCE v7 bundle in `static/tinymce/`.
+TinyMCE is used in the `/admin/articles` editor for rich-text paragraph blocks. It uses the official Svelte wrapper (`@tinymce/tinymce-svelte`) paired with a **self-hosted** TinyMCE v7 bundle in `static/tinymce/`.
 
 | File / Directory | Role |
 | :--- | :--- |
 | `static/tinymce/tinymce.min.js` | Self-hosted TinyMCE v7 runtime, themes, skins, icons, and plugins. |
-| [`src/routes/backdoor/articles/+page.svelte`](../src/routes/backdoor/articles/+page.svelte) | Mounts the `<Editor />` component and defines `tinymceConfig`. |
+| [`src/routes/admin/articles/+page.svelte`](../src/routes/admin/articles/+page.svelte) | Mounts the `<Editor />` component and defines `tinymceConfig`. |
 | [`src/lib/services/article.types.ts`](../src/lib/services/article.types.ts) | Defines the `Content` interface (`{ type: 'paragraph', text?: string }`). |
 | [`src/lib/services/firebase.client.ts`](../src/lib/services/firebase.client.ts) | `addArticle()` persists the `Content[]` array to Firestore (`article-content/{slug}`). |
 | [`src/routes/article/[slug]/+page.svelte`](../src/routes/article/%5Bslug%5D/+page.svelte) | Renders saved paragraph HTML on the public article page via `{@html content.text}`. |
@@ -23,7 +23,7 @@ TinyMCE is used in the `/backdoor/articles` editor for rich-text paragraph block
 Instead of loading TinyMCE from TinyCloud (which requires an API key and domain allowlisting), this project self-hosts the open-source bundle in `static/tinymce/`:
 
 ```svelte
-<!-- src/routes/backdoor/articles/+page.svelte -->
+<!-- src/routes/admin/articles/+page.svelte -->
 <Editor
 	licenseKey="gpl"
 	scriptSrc="/tinymce/tinymce.min.js"
@@ -42,7 +42,7 @@ If you update `"tinymce"` in `package.json`, npm only updates `node_modules/tiny
 
 ## 3. Configuration (`tinymceConfig`)
 
-The editor configuration is defined in [`src/routes/backdoor/articles/+page.svelte`](../src/routes/backdoor/articles/+page.svelte#L51-L64):
+The editor configuration is defined in [`src/routes/admin/articles/+page.svelte`](../src/routes/admin/articles/+page.svelte#L51-L64):
 
 ```ts
 let tinymceConfig = {
@@ -84,11 +84,11 @@ To enable additional features:
 ## 4. Data Flow & Frontend Rendering
 
 1. **Block State (`fields`):**
-   In `/backdoor/articles`, clicking **+ Paragraph** appends `{ type: 'paragraph' }` to the `fields: Content[]` array.
+   In `/admin/articles`, clicking **+ Paragraph** appends `{ type: 'paragraph' }` to the `fields: Content[]` array.
 2. **Two-Way Binding:**
    `<Editor bind:value={field.text} />` binds the editor's HTML output string directly to `field.text`.
 3. **Validation:**
-   On submit, `validateFields()` in [`src/routes/backdoor/articles/+page.svelte`](../src/routes/backdoor/articles/+page.svelte#L227-L233) checks that every `{ type: 'paragraph' }` entry has a non-empty `field.text`.
+   On submit, `validateFields()` in [`src/routes/admin/articles/+page.svelte`](../src/routes/admin/articles/+page.svelte#L227-L233) checks that every `{ type: 'paragraph' }` entry has a non-empty `field.text`.
 4. **Firestore Persistence:**
    `addArticle()` in [`src/lib/services/firebase.client.ts`](../src/lib/services/firebase.client.ts#L119-L128) strips temporary file/DOM references and writes `{ preview, content }` to the `article-content/{slug}` document.
 5. **Public Rendering (`{@html}`):**
@@ -109,4 +109,4 @@ To enable additional features:
 * **Pasted Inline Styles (Google Docs / Word):**
   Pasting rich text from Google Docs or Word into TinyMCE retains inline `style="..."` attributes (such as `font-family: Arial`), which override the site's `font-serif` class. If this becomes a recurring issue, consider adding TinyMCE's `paste_as_text: true` option or configuring `invalid_styles: 'font-family font-size'` in `tinymceConfig`.
 * **Multiple Editor Instances:**
-  Each `+ Paragraph` block mounts a separate TinyMCE iframe. Articles with many separate paragraph blocks can take longer to initialize in `/backdoor/articles`.
+  Each `+ Paragraph` block mounts a separate TinyMCE iframe. Articles with many separate paragraph blocks can take longer to initialize in `/admin/articles`.

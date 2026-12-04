@@ -2,7 +2,7 @@
 	import type { ArticlePreview } from '$lib/services/article.types';
 	const LoadingGif = '/Loading.gif';
 	import { dummyArticle, dummyPreview } from '$lib/services/dummy';
-	import AuthorTag from './AuthorTag.svelte';
+	import AuthorTags from './AuthorTags.svelte';
 
 	export let previews: ArticlePreview[] = [dummyPreview, dummyPreview, dummyPreview];
 </script>
@@ -23,15 +23,7 @@
 						{preview.title}
 					</p>
 					<!-- Author/date -->
-					{#if preview.authors && preview.authors.length > 0}
-						<div class="flex items-center gap-2">
-							{#each preview.authors as authorId}
-								<AuthorTag {authorId} />
-							{/each}
-						</div>
-					{:else}
-						<p class="text-zinc-500">{preview.author}</p>
-					{/if}
+					<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="text-zinc-500" />
 				</div>
 			</a>
 

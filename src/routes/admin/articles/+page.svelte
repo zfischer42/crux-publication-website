@@ -127,7 +127,7 @@
 
 	// Navigation
 	function goBack() {
-		goto('/backdoor');
+		goto('/admin');
 	}
 
 	// Auto-populate date if empty

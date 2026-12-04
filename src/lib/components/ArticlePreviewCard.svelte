@@ -3,7 +3,7 @@
 	const LoadingGif = '/Loading.gif';
 	import { dummyPreview } from '$lib/services/dummy';
 	import { FormatDateTime } from '$lib/services/helpers';
-	import AuthorTag from './AuthorTag.svelte';
+	import AuthorTags from './AuthorTags.svelte';
 	import OptimizedImage from './OptimizedImage.svelte';
 
 	export let preview: ArticlePreview = dummyPreview;
@@ -35,17 +35,7 @@
 
 			<!-- Author/date/views -->
 			<div class="flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
-				{#if preview.authors && preview.authors.length > 0}
-					<div class="flex flex-wrap items-center gap-2 pe-5">
-						{#each preview.authors as authorId, index}
-							{#key `${preview.slug}-${authorId}-${index}`}
-								<AuthorTag {authorId} />
-							{/key}
-						{/each}
-					</div>
-				{:else}
-					<p class="font-bold pe-5">{preview.author}</p>
-				{/if}
+				<AuthorTags authors={preview.authors} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
 				<div class="flex items-center gap-2 text-zinc-500">
 					<p>{FormatDateTime(preview.date)}</p>
 					<span>•</span>
@@ -92,17 +82,7 @@
 
 				<!-- Author/date/views -->
 				<div class="flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
-					{#if preview.authors && preview.authors.length > 0}
-						<div class="flex flex-wrap items-center gap-2 pe-5">
-							{#each preview.authors as authorId, index}
-								{#key `${preview.slug}-${authorId}-${index}`}
-									<AuthorTag {authorId} />
-								{/key}
-							{/each}
-						</div>
-					{:else}
-						<p class="font-bold pe-5">{preview.author}</p>
-					{/if}
+					<AuthorTags authors={preview.authors} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
 					<div class="flex items-center gap-2 text-zinc-500">
 						<p>{FormatDateTime(preview.date)}</p>
 						<span>•</span>

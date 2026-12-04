@@ -1,8 +1,8 @@
 <script>
 	const crux_logo = '/CruXLogo.png';
 
-	function goToBackdoor() {
-		window.location.href = '/backdoor';
+	function goToAdmin() {
+		window.location.href = '/admin';
 	}
 </script>
 
@@ -31,12 +31,12 @@
 	<nav>
 		<h6 class="footer-title">Staff & Authors</h6>
 		<a
-			href="/backdoor"
+			href="/admin"
 			data-sveltekit-reload
-			on:click|preventDefault={goToBackdoor}
+			on:click|preventDefault={goToAdmin}
 			class="btn btn-accent btn-sm text-white font-medium"
 		>
-			Backdoor Login →
+			Admin Login →
 		</a>
 	</nav>
 	<!--<nav>
