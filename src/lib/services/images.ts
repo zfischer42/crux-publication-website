@@ -9,13 +9,21 @@ function isOptimizable(src: string): boolean {
 	return src.startsWith('/') || src.startsWith('https://firebasestorage.googleapis.com/');
 }
 
-// Local dev and preview builds serve originals.
+// Local preview builds serve originals.
 export function optimizedSrc(src: string, width: number, quality = 75): string {
 	if (!__VERCEL_IMAGES__ || !src || !isOptimizable(src)) return src;
 	return `/_vercel/image?url=${encodeURIComponent(src)}&w=${snapToSize(width)}&q=${quality}`;
 }
 
-export function optimizedSrcset(src: string, width: number): string | undefined {
+/** With `responsive`, lists every size so the browser can choose one using the `sizes` attribute. */
+export function optimizedSrcset(
+	src: string,
+	width: number,
+	responsive = false
+): string | undefined {
 	if (!__VERCEL_IMAGES__ || !src || !isOptimizable(src)) return undefined;
+	if (responsive) {
+		return IMAGE_SIZES.map((size) => `${optimizedSrc(src, size)} ${size}w`).join(', ');
+	}
 	return `${optimizedSrc(src, width)} 1x, ${optimizedSrc(src, width * 2)} 2x`;
 }

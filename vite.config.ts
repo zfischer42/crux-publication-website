@@ -2,6 +2,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { devImages } from './vite-dev-images';
 
 function copyTinymcePlugin() {
 	return {
@@ -16,14 +17,16 @@ function copyTinymcePlugin() {
 	};
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [
 		copyTinymcePlugin(),
+		devImages(),
 		sveltekit()
 	],
 	define: {
-		// Vercel sets VERCEL=1 during its builds; /_vercel/image only exists there.
-		__VERCEL_IMAGES__: JSON.stringify(!!process.env.VERCEL)
+		// /_vercel/image exists on Vercel (which sets VERCEL=1 during its builds) and on the dev
+		// server (see vite-dev-images.ts), but not in a local preview build.
+		__VERCEL_IMAGES__: JSON.stringify(!!process.env.VERCEL || command === 'serve')
 	},
 	ssr: {
 		noExternal: ['pdfjs-dist'],
@@ -32,4 +35,4 @@ export default defineConfig({
 		// Remove after migrating to Svelte 5.
 		external: ['svelte']
 	}
-});
+}));
