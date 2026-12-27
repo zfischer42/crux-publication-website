@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, increment, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, increment, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import type { Content, Category, ArticlePreview, Article } from "./article.types";
 import { db, storage } from "./firebase.client";
 import { getDownloadURL, ref } from "firebase/storage";
@@ -438,6 +438,19 @@ export async function incrementArticleViews(slug: string): Promise<void> {
     } catch (error) {
         console.error('Error incrementing article views:', error);
     }
+}
+
+/**
+ * Save a newsletter signup. The email is the document ID, so signing up twice keeps one entry.
+ */
+export async function addNewsletterSignup(email: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    // "/" is legal in an email address but not in a Firestore document ID
+    const id = normalized.replaceAll('/', '%2F');
+    await setDoc(doc(db, 'newsletter-signups', id), {
+        email: normalized,
+        signedUpAt: serverTimestamp()
+    });
 }
 
 // Copy all articles from articles to article-preview and article-content

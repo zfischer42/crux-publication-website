@@ -1,8 +1,26 @@
-<script>
+<script lang="ts">
+	import { addNewsletterSignup } from '$lib/services/firebase.services';
+
 	const crux_logo = '/CruXLogo.png';
 
 	function goToAdmin() {
 		window.location.href = '/admin';
+	}
+
+	let email = '';
+	let status: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
+
+	async function subscribe() {
+		if (status === 'saving') return;
+		status = 'saving';
+		try {
+			await addNewsletterSignup(email);
+			email = '';
+			status = 'saved';
+		} catch (error) {
+			console.error('Error saving newsletter signup:', error);
+			status = 'error';
+		}
 	}
 </script>
 
@@ -45,7 +63,7 @@
 		<a class="link link-hover" href="/about">Privacy policy</a>
 		<a class="link link-hover" href="/about">Cookie policy</a>
 	</nav>-->
-	<form class="w-full max-w-sm md:w-auto">
+	<form class="w-full max-w-sm md:w-auto" on:submit|preventDefault={subscribe}>
 		<h6 class="footer-title">Newsletter</h6>
 		<fieldset class="form-control w-full md:w-64 lg:w-80">
 			<label class="label" for="newsletter-email">
@@ -54,12 +72,24 @@
 			<div class="join">
 				<input
 					id="newsletter-email"
-					type="text"
+					type="email"
+					required
+					autocomplete="email"
+					bind:value={email}
 					placeholder="username@site.com"
 					class="input input-bordered join-item w-full min-w-0"
 				/>
 				<button class="btn btn-secondary join-item">Subscribe</button>
 			</div>
+			<p class="mt-2 min-h-5" role="status">
+				{#if status === 'saving'}
+					Signing you up...
+				{:else if status === 'saved'}
+					Thanks for signing up!
+				{:else if status === 'error'}
+					Something went wrong. Please try again.
+				{/if}
+			</p>
 		</fieldset>
 	</form>
 </footer>
