@@ -27,7 +27,7 @@
 			</div>
 			<div class="flex flex-row justify-between text-zinc-500">
 				<div class="flex flex-wrap items-center gap-2">
-					<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="font-bold" />
+					<AuthorTags authors={preview.authorInfo} author={preview.author} fallbackClass="font-bold" />
 					<span>{preview.date}</span>
 					<span>•</span>
 					<span class="inline-flex items-center gap-1" title="{(preview.views ?? 0).toLocaleString()} {(preview.views ?? 0) === 1 ? 'view' : 'views'}">

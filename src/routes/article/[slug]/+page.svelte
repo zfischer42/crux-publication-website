@@ -48,7 +48,7 @@
 		<div
 			class="font-serif flex flex-wrap items-center justify-center gap-2 text-zinc-500 mb-1 text-md md:text-md"
 		>
-			<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="underline" />
+			<AuthorTags authors={preview.authorInfo} author={preview.author} fallbackClass="underline" />
 			<p>•</p>
 			<p>{FormatDateTime(preview.date)}</p>
 			<p>•</p>
