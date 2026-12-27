@@ -84,14 +84,14 @@
 
 <!-- Search Bar -->
 {#if includeSearch}
-	<div class="mx-auto w-3/5 md:w-1/2 lg:w-2/5 py-3 my-3 z-10">
-		<div class="flex flex-row justify-center">
-			<div class="input input-bordered flex items-center gap-2 w-80 md:w-96 ms-2">
+	<div class="mx-auto w-full px-3 md:w-3/4 lg:w-3/5 py-3 my-3 z-10">
+		<div class="flex flex-row justify-center gap-3">
+			<div class="input input-bordered flex items-center gap-2 flex-1 min-w-0 max-w-sm">
 				<input 
 					id="search-input" 
 					type="text" 
-					class="grow" 
-					placeholder="Search All Articles"
+					class="grow min-w-0" 
+					placeholder="Search articles"
 					bind:value={searchQuery}
 					on:input={handleInput} 
 				/>
@@ -99,7 +99,7 @@
 					xmlns="http://www.w3.org/2000/svg"
 					viewBox="0 0 16 16"
 					fill="currentColor"
-					class="h-4 w-4 opacity-70"
+					class="h-4 w-4 flex-none opacity-70"
 				>
 					<path
 						fill-rule="evenodd"
@@ -112,7 +112,7 @@
 			<select
 				bind:value={selectedSort}
 				on:change={handleSortChange}
-				class="select select-bordered flex-wrap mx-3 w-auto bg-white border"
+				class="select select-bordered flex-none w-28 sm:w-auto bg-white border text-base"
 			>
 				<option disabled value="none">Sort</option>
 				<option value="date">Date</option>
@@ -147,7 +147,7 @@
 				{#each articles.slice((currentPage - 1) * articlesPerPage, currentPage * articlesPerPage) as article, index}
 					<ArticlePreviewCard preview={article}></ArticlePreviewCard>
 					{#if index < articlesPerPage - 1 && index < articles.slice((currentPage - 1) * articlesPerPage, currentPage * articlesPerPage).length - 1}
-						<div class="mx-6 border-zinc-300 border-[0.5px]"></div>
+						<div class="mx-4 sm:mx-6 border-zinc-300 border-[0.5px]"></div>
 					{/if}
 				{/each}
 			</div>

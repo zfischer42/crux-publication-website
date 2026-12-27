@@ -86,10 +86,10 @@
 <BackgroundComponent />
 
 <div
-	class="flex flex-col mx-auto p-3 w-5/6 sm:w-3/4 md:w-3/5 lg:w-1/2 mt-5 text-center text-primary z-10"
+	class="flex flex-col mx-auto p-3 w-full sm:w-3/4 md:w-3/5 lg:w-1/2 mt-5 text-center text-primary z-10"
 >
 	<!-- Our mission -->
-	<div class="p-5 rounded-xl bg-white/85 border mb-8">
+	<div class="p-4 sm:p-5 rounded-xl bg-white/85 border mb-8">
 		<p class="text-4xl font-bold mb-4">Our Mission</p>
 
 		<p>
@@ -109,7 +109,7 @@
 	</div>
 
 	<!-- Meet the Team -->
-	<div class="p-5 rounded-xl bg-white/85 border mb-8">
+	<div class="p-4 sm:p-5 rounded-xl bg-white/85 border mb-8">
 		<p class="text-4xl font-bold mb-4">Meet the Team</p>
 
 		<!-- Board Members Section -->
@@ -121,7 +121,7 @@
 					{#each currentBoardWithImages as member}
 						<a href={member.linkedin} target="_blank">
 							<div
-								class="flex flex-col justify-center w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg"
+								class="flex flex-col justify-center w-[7.75rem] sm:w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg"
 							>
 								<div class="mx-auto avatar mb-1">
 									<div class="w-24 rounded-full">
@@ -154,7 +154,7 @@
 				{#each currentMembersWithImages as member}
 					<a href={member.linkedin} target="_blank" class="hover:bg-blue">
 						<div
-							class="flex flex-col justify-center w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg"
+							class="flex flex-col justify-center w-[7.75rem] sm:w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg"
 						>
 							<div class="mx-auto avatar mb-1">
 								<div class="w-24 rounded-full">
@@ -187,7 +187,7 @@
 					{#each pastMembersWithImages as member}
 						<a href={member.linkedin} target="_blank" class="hover:bg-blue">
 							<div
-								class="flex flex-col justify-center w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg opacity-75"
+								class="flex flex-col justify-center w-[7.75rem] sm:w-36 transition duration-200 ease-in hover:bg-zinc-200 hover:shadow p-2 rounded-lg opacity-75"
 							>
 								<div class="mx-auto avatar mb-1">
 									<div class="w-24 rounded-full">
@@ -216,7 +216,7 @@
 	</div>
 
 	<!-- Our mission -->
-	<div class="p-5 rounded-xl bg-white/85 border mb-8">
+	<div class="p-4 sm:p-5 rounded-xl bg-white/85 border mb-8">
 		<p class="text-4xl font-bold mb-4">Contact Us</p>
 		<p>
 			Email:

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+	import { onDestroy } from 'svelte';
+	import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 	import OptimizedImage from './OptimizedImage.svelte';
 
 	export let journal: { name: string; title: string };
@@ -13,13 +13,18 @@
 	let loading = false;
 	let error: string | null = null;
 	let open = false;
+	let renderTask: RenderTask | null = null;
+	let resizeTimeout: ReturnType<typeof setTimeout>;
 
 	async function renderPage(p: number) {
 		if (!pdfDoc) return;
+		// A canvas can only be drawn by one render at a time
+		renderTask?.cancel();
 		loading = true;
 		error = null;
 		try {
 			const pdfPage = await pdfDoc.getPage(p);
+			if (!canvasEl || p !== page) return;
 			// Container dimensions
 			const container = canvasEl.parentElement as HTMLElement;
 			const availableHeight = container.clientHeight;
@@ -54,8 +59,10 @@
 
 			// Render
 			const ctx = canvasEl.getContext('2d')!;
-			await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+			renderTask = pdfPage.render({ canvasContext: ctx, viewport });
+			await renderTask.promise;
 		} catch (e) {
+			if (e instanceof Error && e.name === 'RenderingCancelledException') return;
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
 			loading = false;
@@ -66,25 +73,35 @@
 		open = true;
 		page = 1;
 		if (pdfDoc) renderPage(page);
+		else loadPdf();
 		window.addEventListener('keydown', handleKeydown);
+		window.addEventListener('resize', handleResize);
 	}
 
 	function closeModal() {
 		open = false;
 		error = null;
 		window.removeEventListener('keydown', handleKeydown);
+		window.removeEventListener('resize', handleResize);
+		clearTimeout(resizeTimeout);
+		renderTask?.cancel();
+	}
+
+	// Refit the page when the phone is rotated
+	function handleResize() {
+		clearTimeout(resizeTimeout);
+		resizeTimeout = setTimeout(() => renderPage(page), 200);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') closeModal();
 	}
 
-	onMount(async () => {
-		if (!pdf_url) {
-			error = 'No URL provided';
-			return;
-		}
+	// The journals are tens of megabytes, so nothing is downloaded until one is opened.
+	async function loadPdf() {
+		if (loading) return;
 		loading = true;
+		error = null;
 		try {
 			const pdfjsLib = await import('pdfjs-dist');
 			const { GlobalWorkerOptions, getDocument } = pdfjsLib as typeof import('pdfjs-dist');
@@ -98,21 +115,30 @@
 		} finally {
 			loading = false;
 		}
+		if (pdfDoc && open) renderPage(page);
+	}
+
+	onDestroy(() => {
+		if (typeof window !== 'undefined') closeModal();
+		pdfDoc?.destroy();
 	});
 </script>
 
 <!-- Open Button -->
-<div class="flex flex-col items-center p-2 mx-4">
+<div class="flex flex-col items-center p-2 sm:mx-4">
 	<OptimizedImage
 		src={thumbnail}
 		alt={journal.name}
-		class="w-40 h-56 object-cover object-top rounded-md cursor-pointer duration-200 ease-in shadow hover:shadow-lg transform hover:scale-[1.03]"
+		class="w-full max-w-40 aspect-[5/7] sm:w-40 object-cover object-top rounded-md cursor-pointer duration-200 ease-in shadow hover:shadow-lg transform hover:scale-[1.03]"
 		width={160}
 		on:click={openModal}
 	/>
 
 	<button type="button" class="relative text-black pt-2 flex flex-col items-center text-center" on:click={openModal}>
-		<span class="font-medium text-lg">{journal.name}</span>
+		<span class="font-medium text-lg">
+			<!-- Break between words only, never at the hyphen in "24-25" -->
+			{#each journal.name.split(' ') as word}<span class="whitespace-nowrap">{word}</span>{' '}{/each}
+		</span>
 		<span class="text-base inline-block text-black"> {journal.title} </span>
 	</button>
 </div>
@@ -135,14 +161,14 @@
 			aria-modal="true"
 			aria-label="PDF viewer dialog"
 			tabindex="-1"
-			class="relative w-[90vw] h-[90vh] rounded-lg flex flex-col shadow-xl cursor-default bg-gradient-to-b from-zinc-800/75 via-[rgba(39,39,42,1)_75%] to-zinc-800"
+			class="relative w-[90vw] h-[90dvh] rounded-lg flex flex-col shadow-xl cursor-default bg-gradient-to-b from-zinc-800 md:from-zinc-800/75 via-[rgba(39,39,42,1)_75%] to-zinc-800"
 			on:click|stopPropagation
 		>
 			<!-- Close Button -->
 			<button
 				type="button"
 				aria-label="Close"
-				class="absolute top-2 right-2 z-20 text-white rounded px-2 text-xl focus:outline-none cursor-pointer"
+				class="absolute top-2 right-2 z-20 h-11 w-11 bg-zinc-800/70 text-white rounded-full text-xl focus:outline-none cursor-pointer"
 				on:click={closeModal}
 			>
 				✕
@@ -156,7 +182,7 @@
 
 					{#if loading}
 						<div
-							class="absolute inset-0 flex items-center justify-center bg-zinc-900 bg-opacity-80 text-black font-bold z-10"
+							class="absolute inset-0 flex items-center justify-center bg-zinc-900 bg-opacity-80 text-white font-bold z-10"
 						>
 							Loading...
 						</div>
@@ -175,7 +201,7 @@
 						<!-- PREV PAGE -->
 						<button
 							type="button"
-							class="px-2 py-1 text-base text-white rounded focus:outline-none cursor-pointer"
+							class="h-11 w-11 text-base text-white rounded focus:outline-none cursor-pointer"
 							on:click={() => page > 1 && ((page -= 1), renderPage(page))}
 							disabled={page <= 1}
 						>
@@ -189,13 +215,13 @@
 							max={pdfDoc.numPages}
 							bind:value={page}
 							on:change={() => renderPage(page)}
-							class="w-8 text-center text-base text-white bg-transparent border rounded border-white focus:outline-none appearance-none"
+							class="w-10 text-center text-base text-white bg-transparent border rounded border-white focus:outline-none appearance-none"
 						/>
 						<span class="text-base text-white">/ {pdfDoc.numPages}</span>
 						<!-- NEXT PAGE -->
 						<button
 							type="button"
-							class="px-2 py-1 text-base text-white opacity-90 rounded focus:outline-none cursor-pointer"
+							class="h-11 w-11 text-base text-white opacity-90 rounded focus:outline-none cursor-pointer"
 							on:click={() => pdfDoc && page < pdfDoc.numPages && ((page += 1), renderPage(page))}
 							disabled={page >= pdfDoc.numPages}
 						>
@@ -207,7 +233,7 @@
 					<div class="flex justify-center mb-2">
 						<button
 							type="button"
-							class="text-xs font-mono inline-block text-white my-1 underline opacity-90"
+							class="text-xs font-mono inline-block text-white px-3 py-2 underline opacity-90"
 							on:click={() => {
 								const link = document.createElement('a');
 								link.href = pdf_url;

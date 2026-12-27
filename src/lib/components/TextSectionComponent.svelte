@@ -9,7 +9,7 @@
         {title}
     </div>
 
-    <div class="text-zinc-500 italic overflow-hidden md:line-clamp-4 group-hover:brightness-75">
+    <div class="text-zinc-500 italic group-hover:brightness-75">
         {description}
     </div>
 </div>

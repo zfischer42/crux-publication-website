@@ -27,7 +27,7 @@
 
 {#if data}
 	<!-- Featured Section -->
-	<div class="mx-auto p-3 w-[90%] md:w-3/4 lg:w-3/5 mt-2 md:mt-3 z-10 mb-2">
+	<div class="mx-auto p-3 w-full md:w-3/4 lg:w-3/5 mt-2 md:mt-3 z-10 mb-2">
 		<!-- "Science Publications" Title with background hover -->
 		<div class="flex flex-row w-full mb-5 md:mb-6">
 			<div

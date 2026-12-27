@@ -15,7 +15,7 @@
 	>
 		<!-- Image -->
 		<OptimizedImage
-			class="flex-none object-cover w-full h-full max-h-72 rounded-t-lg"
+			class="flex-none object-cover w-full h-full max-h-72 rounded-t-lg md:flex-1 md:h-0 md:min-h-72 md:max-h-none"
 			src={preview.image?.src}
 			alt={preview.description}
 			width={828}
@@ -23,14 +23,12 @@
 		/>
 
 		<!-- Title -->
-		<p class="flex-none text-2xl md:text-3xl font-semibold md:line-clamp-3 text-zinc-50 px-4 pt-2">
+		<p class="flex-none text-2xl md:text-3xl font-semibold text-zinc-50 px-4 pt-2">
 			{preview.title}
 		</p>
 
-		<div class="grow"></div>
-
 		<!-- Author/date -->
-		<div class="flex flex-row justify-between px-4 pb-3 text-sm md:text-md text-zinc-300">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-2 pb-3 text-sm md:text-md text-zinc-300">
 			<AuthorTags authors={preview.authorInfo} author={preview.author} fallbackClass="font-semibold" />
 			<p>{FormatDateTime(preview.date)}</p>
 		</div>

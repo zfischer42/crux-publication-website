@@ -105,21 +105,21 @@
 			aria-modal="true"
 			aria-label={event.title}
 			tabindex="-1"
-			class="relative w-[90vw] max-w-4xl max-h-[90vh] overflow-y-auto rounded-lg flex flex-col shadow-xl cursor-default bg-zinc-800 p-5 md:p-7 text-zinc-100"
+			class="relative w-full max-w-4xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-lg flex flex-col shadow-xl cursor-default bg-zinc-800 p-5 md:p-7 text-zinc-100"
 			on:click|stopPropagation
 		>
 			<!-- Close Button -->
 			<button
 				type="button"
 				aria-label="Close"
-				class="absolute top-3 right-3 z-20 text-white rounded px-2 text-xl focus:outline-none cursor-pointer"
+				class="sticky top-0 z-20 flex-none self-end h-11 w-11 -mt-2 -mr-2 -mb-9 bg-zinc-800/90 text-white rounded-full text-xl focus:outline-none cursor-pointer"
 				on:click={closeModal}
 			>
 				✕
 			</button>
 
 			<!-- Event Badge and Date -->
-			<div class="flex flex-wrap items-center gap-2 mb-3 pr-8">
+			<div class="flex flex-wrap items-center gap-2 mb-3 pr-10">
 				{#if event.badge}
 					<span
 						class="bg-[#315AB0] text-white text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wide"
@@ -272,13 +272,13 @@
 			aria-modal="true"
 			aria-label="Flyer image preview"
 			tabindex="-1"
-			class="relative max-w-2xl max-h-[90vh] flex flex-col items-center"
+			class="relative max-w-2xl max-h-[90dvh] flex flex-col items-center"
 			on:click|stopPropagation
 		>
 			<button
 				type="button"
 				aria-label="Close"
-				class="absolute -top-10 right-0 text-white hover:text-zinc-300 text-2xl font-bold cursor-pointer"
+				class="absolute top-2 right-2 h-11 w-11 rounded-full bg-black/60 text-white hover:text-zinc-300 text-2xl font-bold cursor-pointer"
 				on:click={() => (selectedImage = null)}
 			>
 				✕
@@ -286,7 +286,7 @@
 			<img
 				src={selectedImage.src}
 				alt={selectedImage.alt}
-				class="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl border border-zinc-700"
+				class="max-w-full max-h-[85dvh] object-contain rounded-lg shadow-2xl border border-zinc-700"
 			/>
 		</div>
 	</div>

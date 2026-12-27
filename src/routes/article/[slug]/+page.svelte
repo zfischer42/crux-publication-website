@@ -36,7 +36,7 @@
 </script>
 
 {#if data}
-	<div class="flex flex-col mx-auto px-4 max-w-prose z-0">
+	<div class="flex flex-col mx-auto px-4 w-full max-w-prose z-0 break-words">
 		<!-- TITLE -->
 		<div
 			class="mb-2 font-serif text-primary text-center
