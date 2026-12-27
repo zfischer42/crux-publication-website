@@ -10,7 +10,7 @@
 </script>
 
 <a href={preview.slug ? `/article/${preview.slug}` : undefined}>
-	<div class="p-6 ease-in duration-200 hover:bg-zinc-200/75 text-zinc-500 group">
+	<div class="p-4 sm:p-6 ease-in duration-200 hover:bg-zinc-200/75 text-zinc-500 group">
 		<!-- SMALL SCREEN COLUMN -->
 		<div class="flex flex-col md:hidden">
 			<OptimizedImage
@@ -22,7 +22,7 @@
 			/>
 
 			<!-- Category -->
-			<p class="flex-none text-md text-accent font-bold mt-1">{preview.categories[0]}</p>
+			<p class="flex-none text-md text-accent font-bold mt-2">{preview.categories[0]}</p>
 			<!-- Title -->
 			<p
 				class="flex-none text-xl font-bold text-zinc-700 group-hover:text-accent ease-in duration-200"
@@ -35,7 +35,7 @@
 			</p>
 
 			<!-- Author/date/views -->
-			<div class="flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
+			<div class="mt-2 flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
 				<AuthorTags authors={preview.authorInfo} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
 				<div class="flex items-center gap-2 text-zinc-500">
 					<p>{FormatDateTime(preview.date)}</p>

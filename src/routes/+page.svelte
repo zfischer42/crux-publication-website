@@ -117,7 +117,7 @@
 			<div
 				class=" grow w-full duration-200 ease-in bg-white md:bg-white/70 rounded-b-lg shadow hover:shadow-lg overflow-hidden"
 			>
-				<div class="flex flex-row justify-center overflow-x-auto p-4 items-start">
+				<div class="grid grid-cols-2 gap-3 p-3 sm:flex sm:flex-row sm:justify-center sm:gap-0 sm:overflow-x-auto sm:p-4 items-start">
 					{#each journals as journal}
 						<PdfViewer {journal} />
 					{/each}

@@ -12,7 +12,7 @@
 
 	import { onMount } from 'svelte';
 	import { session } from '$lib/services/session';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { signOut } from 'firebase/auth';
 	import { auth } from '$lib/services/firebase.client';
 	import type { LayoutData } from './$types';
@@ -25,6 +25,10 @@
 		loading = cur?.loading;
 		loggedIn = cur?.loggedIn;
 	});
+
+	// The layout stays mounted between pages, so the mobile menu has to be closed by hand.
+	let menuOpen = false;
+	afterNavigate(() => (menuOpen = false));
 
 	onMount(async () => {
 		const user: any = await data.getAuthUser();
@@ -46,7 +50,7 @@
 
 <div class="relative flex flex-col h-screen justify-between">
 	<div class="drawer">
-		<input id="my-drawer-3" type="checkbox" class="drawer-toggle" />
+		<input id="my-drawer-3" type="checkbox" class="drawer-toggle" bind:checked={menuOpen} />
 
 		<div class="drawer-content flex flex-col">
 			{#if !path.startsWith('/admin')}
@@ -121,14 +125,14 @@
 			<!-- Sidebar Drawer -->
 			<div class="drawer-side z-20">
 				<label for="my-drawer-3" aria-label="close sidebar" class="drawer-overlay"></label>
-				<ul class="menu bg-zinc-900 min-h-full w-80 p-4 text-primary-content">
+				<ul class="menu bg-zinc-900 min-h-full w-72 max-w-[80vw] p-4 text-base text-primary-content">
 					<!-- Sidebar content -->
 					<li><a href="/"><img class="max-h-12" src={crux_logo} alt="CruX Logo" /></a></li>
-					<li><a href="/">Home</a></li>
-					<li><a href="/business">Business</a></li>
-					<li><a href="/technology">Technology</a></li>
-					<li><a href="/science">Science</a></li>
-					<li><a href="/about"> About </a></li>
+					<li><a class="py-3" href="/">Home</a></li>
+					<li><a class="py-3" href="/business">Business</a></li>
+					<li><a class="py-3" href="/technology">Technology</a></li>
+					<li><a class="py-3" href="/science">Science</a></li>
+					<li><a class="py-3" href="/about"> About </a></li>
 				</ul>
 			</div>
 		{/if}

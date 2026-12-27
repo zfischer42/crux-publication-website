@@ -25,8 +25,8 @@
 	</nav>-->
 	<nav>
 		<h6 class="footer-title">Company</h6>
-		<a class="link link-hover" href="/about">About us</a>
-		<a class="link link-hover" href="/about">Contact</a>
+		<a class="link link-hover py-1" href="/about">About us</a>
+		<a class="link link-hover py-1" href="/about">Contact</a>
 	</nav>
 	<nav>
 		<h6 class="footer-title">Staff & Authors</h6>
@@ -34,7 +34,7 @@
 			href="/admin"
 			data-sveltekit-reload
 			on:click|preventDefault={goToAdmin}
-			class="btn btn-accent btn-sm text-white font-medium"
+			class="btn btn-accent btn-sm whitespace-nowrap text-white font-medium"
 		>
 			Admin Login →
 		</a>
@@ -45,9 +45,9 @@
 		<a class="link link-hover" href="/about">Privacy policy</a>
 		<a class="link link-hover" href="/about">Cookie policy</a>
 	</nav>-->
-	<form>
+	<form class="w-full max-w-sm md:w-auto">
 		<h6 class="footer-title">Newsletter</h6>
-		<fieldset class="form-control w-80">
+		<fieldset class="form-control w-full md:w-64 lg:w-80">
 			<label class="label" for="newsletter-email">
 				<span class="label-text text-primary-content">Enter your email address</span>
 			</label>
@@ -56,7 +56,7 @@
 					id="newsletter-email"
 					type="text"
 					placeholder="username@site.com"
-					class="input input-bordered join-item"
+					class="input input-bordered join-item w-full min-w-0"
 				/>
 				<button class="btn btn-secondary join-item">Subscribe</button>
 			</div>

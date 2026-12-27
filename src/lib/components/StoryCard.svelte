@@ -197,6 +197,14 @@
 		}
 	}
 
+	/* Smallest phones: leave room for long words such as "Neurotechnology's". */
+	@container front (max-width: 20rem) {
+		.brief .picture,
+		.row .picture {
+			width: 26%;
+		}
+	}
+
 	@container front (min-width: 34rem) {
 		.lead h2 {
 			font-size: 2.125rem;

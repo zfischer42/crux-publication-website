@@ -92,8 +92,8 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gray-100 flex items-center justify-center">
-	<div class="max-w-md w-full bg-white rounded-lg shadow-md p-8">
+<div class="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+	<div class="max-w-md w-full bg-white rounded-lg shadow-md p-6 sm:p-8">
 		{#if !loggedIn}
 			<!-- Login Form -->
 			<div class="text-center mb-8">

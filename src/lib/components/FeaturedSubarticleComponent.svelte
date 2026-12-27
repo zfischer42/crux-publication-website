@@ -22,7 +22,7 @@
 
 		<!-- Title -->
 		<p
-			class="flex-none text-lg md:text-2xl font-bold text-zinc-700 px-4 py-2 group-hover:text-accent md:line-clamp-3 md:leading-7"
+			class="flex-none text-lg md:text-xl xl:text-2xl font-bold text-zinc-700 px-4 py-2 group-hover:text-accent md:leading-7"
 		>
 			{preview.title}
 		</p>
@@ -30,7 +30,7 @@
 		<div class="grow"></div>
 
 		<!-- Author/date -->
-		<div class="flex flex-row justify-between text-sm md:text- px-4 pb-2 text-zinc-500">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm px-4 pb-3 text-zinc-500">
 			<AuthorTags authors={preview.authorInfo} author={preview.author}>
 				<p slot="fallback" class="text-accent font-bold">{preview.categories[0]}</p>
 			</AuthorTags>
