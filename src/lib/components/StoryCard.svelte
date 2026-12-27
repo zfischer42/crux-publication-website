@@ -55,7 +55,7 @@
 			<p class="description text-zinc-600">{preview.description}</p>
 		{/if}
 		<div class="meta text-sm text-zinc-500">
-			<AuthorTags authors={preview.authors} author={preview.author} fallbackClass="font-semibold" />
+			<AuthorTags authors={preview.authorInfo} author={preview.author} fallbackClass="font-semibold" />
 			<p>{FormatDateTime(preview.date)}</p>
 		</div>
 	</div>

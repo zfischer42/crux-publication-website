@@ -31,7 +31,7 @@
 
 		<!-- Author/date -->
 		<div class="flex flex-row justify-between text-sm md:text- px-4 pb-2 text-zinc-500">
-			<AuthorTags authors={preview.authors} author={preview.author}>
+			<AuthorTags authors={preview.authorInfo} author={preview.author}>
 				<p slot="fallback" class="text-accent font-bold">{preview.categories[0]}</p>
 			</AuthorTags>
 			<p>{FormatDateTime(preview.date)}</p>

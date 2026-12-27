@@ -36,7 +36,7 @@
 
 			<!-- Author/date/views -->
 			<div class="flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
-				<AuthorTags authors={preview.authors} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
+				<AuthorTags authors={preview.authorInfo} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
 				<div class="flex items-center gap-2 text-zinc-500">
 					<p>{FormatDateTime(preview.date)}</p>
 					<span>•</span>
@@ -83,7 +83,7 @@
 
 				<!-- Author/date/views -->
 				<div class="flex flex-wrap items-center gap-y-1 text-zinc-700 group-hover:text-zinc-800 ease-in duration-200">
-					<AuthorTags authors={preview.authors} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
+					<AuthorTags authors={preview.authorInfo} author={preview.author} class="pe-5" fallbackClass="font-bold pe-5" />
 					<div class="flex items-center gap-2 text-zinc-500">
 						<p>{FormatDateTime(preview.date)}</p>
 						<span>•</span>

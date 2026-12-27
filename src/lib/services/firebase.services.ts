@@ -2,9 +2,7 @@ import { collection, doc, getDoc, getDocs, increment, query, setDoc, where } fro
 import type { Content, Category, ArticlePreview, Article } from "./article.types";
 import { db, storage } from "./firebase.client";
 import { getDownloadURL, ref } from "firebase/storage";
-
-// Cache for author name to ID mapping
-let authorNameToIdCache: Map<string, string> | null = null;
+import { getAuthorIdByName, getAuthorInfo, preloadAuthors } from "./authors";
 
 /**
  * Safely convert Firebase Timestamp or Date to JavaScript Date
@@ -37,27 +35,6 @@ function safeToDate(dateValue: any): Date {
     
     // Fallback to current date
     return new Date();
-}
-
-/**
- * Get author ID by name, with caching for performance
- */
-export async function getAuthorIdByName(authorName: string): Promise<string | null> {
-    if (!authorNameToIdCache) {
-        // Load all authors into cache
-        const authorsRef = collection(db, 'authors');
-        const authorsSnap = await getDocs(authorsRef);
-        authorNameToIdCache = new Map();
-        
-        authorsSnap.docs.forEach(doc => {
-            const authorData = doc.data();
-            if (authorData.name) {
-                authorNameToIdCache!.set(authorData.name.trim().toLowerCase(), doc.id);
-            }
-        });
-    }
-    
-    return authorNameToIdCache.get(authorName.trim().toLowerCase()) || null;
 }
 
 export interface AuthorOption {
@@ -140,7 +117,14 @@ export async function resolveAuthors(existingAuthors: string[] = [], authorStrin
     return resolvedIds;
 }
 
+/** Resolve an article's author IDs, plus the names and headshots to display for them. */
+async function loadAuthors(existingAuthors?: string[], authorString?: string) {
+    const authors = await resolveAuthors(existingAuthors, authorString);
+    return { authors, authorInfo: await getAuthorInfo(authors) };
+}
+
 export async function getArticles(category : Category) {    
+    preloadAuthors();
     try {
         let articles: ArticlePreview[] = [];
 
@@ -159,16 +143,18 @@ export async function getArticles(category : Category) {
             try {
                 const docData = doc.data()
 
-                const image: Content = await getImage(docData.image as Content);
-
                 // Handle legacy author field - resolve single or comma-separated collaborators
-                const authors = await resolveAuthors(docData.authors, docData.author);
+                const [image, { authors, authorInfo }] = await Promise.all([
+                    getImage(docData.image as Content),
+                    loadAuthors(docData.authors, docData.author),
+                ]);
 
                 const article = {
                     slug        : docData.slug || '',
                     title       : docData.title || '',
                     author      : docData.author || '',
                     authors     : authors,
+                    authorInfo  : authorInfo,
                     date        : safeToDate(docData.date),
                     categories  : docData.categories || [],
                     description : docData.description || '',
@@ -206,6 +192,7 @@ export async function getArticles(category : Category) {
 
 // Get all articles with content for admin editing
 export async function getAllArticlesWithContent() {
+    preloadAuthors();
     try {
         const contentCollection = collection(db, 'article-content');
         const querySnapshot = await getDocs(contentCollection);
@@ -292,6 +279,7 @@ export async function getImage(image : Content) : Promise<Content> {
 
 // Load selected article and populate the images
 export async function loadArticle(slug : string){
+    preloadAuthors();
     const docRef = doc(db, 'article-content', slug);
     const docSnap = await getDoc(docRef);
 
@@ -301,16 +289,18 @@ export async function loadArticle(slug : string){
         const docData = docSnap.data()
 
         // Load main image
-        const mainImage: Content = await getImage(docData.preview.image as Content);
-
         // Handle legacy author field for individual article loading
-        const authors = await resolveAuthors(docData.preview.authors, docData.preview.author);
+        const [mainImage, { authors, authorInfo }] = await Promise.all([
+            getImage(docData.preview.image as Content),
+            loadAuthors(docData.preview.authors, docData.preview.author),
+        ]);
 
         const preview = {
             slug        : docData.preview.slug,
             title       : docData.preview.title,
             author      : docData.preview.author,
             authors     : authors,
+            authorInfo  : authorInfo,
             date        : safeToDate(docData.preview.date), // Safely convert Firebase Timestamp or Date
             categories  : docData.preview.categories,
             description : docData.preview.description,
@@ -342,6 +332,7 @@ export async function loadArticle(slug : string){
 }
 
 export async function searchArticles(search: string, category: Category, sortBy: string) {
+	preloadAuthors();
 	let articles: ArticlePreview[] = [];
 
 	let q;
@@ -361,16 +352,18 @@ export async function searchArticles(search: string, category: Category, sortBy:
 		querySnapshot.docs.map(async (doc) => {
 			const docData = doc.data();
 
-			const image: Content = await getImage(docData.image as Content);
-
 			// Handle legacy author field for search results
-			const authors = await resolveAuthors(docData.authors, docData.author);
+			const [image, { authors, authorInfo }] = await Promise.all([
+				getImage(docData.image as Content),
+				loadAuthors(docData.authors, docData.author),
+			]);
 
 			const article = {
 				slug: docData.slug,
 				title: docData.title,
 				author: docData.author,
 				authors: authors,
+				authorInfo: authorInfo,
 				date: safeToDate(docData.date),
 				categories: docData.categories,
 				description: docData.description,

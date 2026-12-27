@@ -3,6 +3,7 @@ export interface ArticlePreview {
     title       : string,
     author      : string, // Legacy field - keep for backward compatibility
     authors    ?: string[], // Array of author IDs
+    authorInfo ?: AuthorInfo[], // Names and headshots for `authors`, filled in when loading; not stored
     date        : Date,
     categories  : string[], // Standard Category values, plus any custom ones added in the editor
     description : string,
@@ -15,6 +16,13 @@ export interface Article {
     preview     : ArticlePreview
     comments   ?: Comment[],
     content     : Content[]
+}
+
+/** What an author tag displays. */
+export interface AuthorInfo {
+    id           : string,
+    name         : string,
+    pfp          : string, // Image URL, or '' when there is no headshot
 }
 
 export interface Author {
