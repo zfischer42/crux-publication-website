@@ -12,6 +12,15 @@
 	 */
 	export let variant: 'lead' | 'standard' | 'brief' | 'row' = 'standard';
 
+	// Follows the grid's layouts. Pictures in the narrow cards are a little wider than the card,
+	// because they are cropped to fill its height.
+	const imageSizes = {
+		lead: '(min-width: 1293px) 36vw, (min-width: 1024px) 57vw, (min-width: 768px) 70vw, 92vw',
+		standard: '(min-width: 1293px) 22vw, (min-width: 568px) 40vw, 92vw',
+		brief: '(min-width: 568px) 40vw, 32vw',
+		row: '(min-width: 1293px) 22vw, 32vw'
+	};
+
 	// Short headlines are set larger and long ones smaller, so none has to be cut off.
 	$: length = preview.title.length <= 30 ? 'short' : preview.title.length <= 60 ? 'medium' : 'long';
 	$: showImage = !!preview.image?.src;
@@ -29,6 +38,7 @@
 				src={preview.image.src}
 				alt=""
 				width={variant === 'lead' ? 828 : 640}
+				sizes={imageSizes[variant]}
 				eager={variant === 'lead'}
 			/>
 		</div>

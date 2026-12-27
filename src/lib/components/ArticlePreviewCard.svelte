@@ -18,6 +18,7 @@
 				src={preview.image.src}
 				alt={preview.description}
 				width={640}
+				sizes="92vw"
 			/>
 
 			<!-- Category -->
@@ -114,6 +115,7 @@
 					src={preview.image.src}
 					alt={preview.description}
 					width={384}
+					sizes="(min-width: 1024px) 22vw, 27vw"
 				/>
 			</div>
 		</div>
