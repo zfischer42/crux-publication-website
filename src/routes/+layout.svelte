@@ -140,6 +140,17 @@
 </div>
 
 <style>
+	/* A clicked link keeps focus until SvelteKit finishes loading the next page. daisyUI's .menu
+	   turns focused links near-black, so keep their normal colors instead. */
+	a:focus {
+		color: inherit;
+	}
+	a:focus:not(:hover) {
+		background-color: transparent;
+	}
+	a:focus-visible {
+		outline: 2px solid currentColor;
+	}
 	a:active {
 		background-color: transparent !important;
 		color: #6d9eff !important;
