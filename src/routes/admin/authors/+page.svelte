@@ -51,13 +51,16 @@
 
 	// Logins by member ID, or null until they load
 	let logins: Map<string, Login> | null = null;
+	let loginsFailed = false;
 	let onlyWithoutLogin = false;
 
 	async function loadLogins() {
 		try {
 			logins = await listLogins();
+			loginsFailed = false;
 		} catch (error) {
 			console.error('Error loading logins:', error);
+			loginsFailed = true;
 		}
 	}
 
@@ -277,6 +280,20 @@
 		}
 	}
 
+	// The form as it was when the author was opened, to tell what has been edited since
+	let openedProfile: Partial<ReturnType<typeof readForm>> = {};
+
+	function readForm(pfp: string) {
+		return {
+			name: newAuthorName.trim(),
+			title: newAuthorTitle.trim(),
+			linkedin: newAuthorLinkedIn.trim(),
+			pfp,
+			articles: newAuthorArticles,
+			userType: newAuthorCurrent
+		};
+	}
+
 	/**
 	 * Select an existing author to edit
 	 */
@@ -304,6 +321,7 @@
 			newAuthorPFP = { type: '', src: '' };
 		}
 
+		openedProfile = readForm(author.pfp || '');
 		authorStatus = 'Editing existing author';
 	}
 
@@ -401,22 +419,17 @@
 				pfpUrl = newAuthorPFP.src;
 			}
 
-			const profile = {
-				name: newAuthorName.trim(),
-				title: newAuthorTitle.trim(),
-				linkedin: newAuthorLinkedIn.trim(),
-				pfp: pfpUrl,
-				articles: newAuthorArticles,
-				userType: newAuthorCurrent
-			};
+			const profile = readForm(pfpUrl);
 
+			const email = newAuthorEmail.trim();
+			const wasEditing = isEditing;
 			const authorId = isEditing ? selectedAuthor.id : authorIdFor(newAuthorName);
 			const authorRef = doc(db, 'members', authorId);
 
 			if (isEditing) {
 				// Write only what changed here, so an edit the member made meanwhile is kept
 				await updateDoc(authorRef, {
-					...changedFields(selectedAuthor, profile),
+					...changedFields(openedProfile, profile),
 					updatedAt: new Date()
 				});
 			} else {
@@ -434,6 +447,10 @@
 						'A member with this name already exists. Edit that profile, or add a middle initial.';
 					return;
 				}
+				// If a later step fails, saving again should finish this profile, not add another
+				selectedAuthor = { id: authorId, ...profile, articles: [] };
+				openedProfile = { ...profile };
+				isEditing = true;
 			}
 
 			// Update articles to include this author (both preview and content collections)
@@ -473,9 +490,6 @@
 					});
 				}
 			}
-
-			const email = newAuthorEmail.trim();
-			const wasEditing = isEditing;
 
 			// Reset form
 			createNewAuthor();
@@ -733,6 +747,11 @@
 						login={logins.get(selectedAuthor.id)}
 						on:change={loadLogins}
 					/>
+				{:else if isEditing && loginsFailed}
+					<p class="text-sm text-red-700">
+						Couldn't load logins.
+						<button type="button" class="underline" on:click={loadLogins}>Try again</button>
+					</p>
 				{/if}
 			</div>
 		</div>

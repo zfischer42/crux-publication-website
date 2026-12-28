@@ -33,13 +33,13 @@ export async function loadProfile(memberId: string): Promise<Profile> {
 	};
 }
 
-/** Save the signed-in member's own profile. The security rules allow only these fields. */
+/** Save changes to the signed-in member's own profile. The security rules allow only these fields. */
 export async function updateOwnProfile(
 	memberId: string,
-	{ name, title, linkedin }: ProfileFields,
+	fields: Partial<ProfileFields>,
 	photo?: File
 ): Promise<void> {
-	const changes: UpdateData<DocumentData> = { name, title, linkedin, updatedAt: new Date() };
+	const changes: UpdateData<DocumentData> = { ...fields, updatedAt: new Date() };
 	if (photo) {
 		// A new name each time, so browsers don't keep showing the old photo
 		const path = `pfps/${memberId}/${Date.now()}.jpg`;

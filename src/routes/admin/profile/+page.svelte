@@ -1,7 +1,13 @@
 <script lang="ts">
 	import ImageCropperModal from '$lib/components/ImageCropperModal.svelte';
+	import { changedFields } from '$lib/services/author-form';
 	import { normalizeLinkedin } from '$lib/services/linkedin';
-	import { loadProfile, updateOwnProfile, type Profile } from '$lib/services/profile';
+	import {
+		loadProfile,
+		updateOwnProfile,
+		type Profile,
+		type ProfileFields
+	} from '$lib/services/profile';
 	import { session } from '$lib/services/session';
 	import { onDestroy, onMount } from 'svelte';
 
@@ -13,6 +19,7 @@
 
 	let profile: Profile | null = null;
 	let loadFailed = false;
+	let saved: ProfileFields = { name: '', title: '', linkedin: '' };
 
 	let name = '';
 	let title = '';
@@ -34,6 +41,7 @@
 		try {
 			profile = await loadProfile($session.memberId);
 			({ name, title, linkedin, photoUrl } = profile);
+			saved = { name, title, linkedin };
 		} catch (error) {
 			console.error('Error loading profile:', error);
 			loadFailed = true;
@@ -77,11 +85,10 @@
 		saving = true;
 		show('Saving...');
 		try {
-			await updateOwnProfile(
-				memberId,
-				{ name: name.trim(), title: title.trim(), linkedin: link },
-				photo
-			);
+			const fields = { name: name.trim(), title: title.trim(), linkedin: link };
+			// Send only what changed here, so an edit the board made meanwhile is kept
+			await updateOwnProfile(memberId, changedFields(saved, fields), photo);
+			saved = fields;
 			linkedin = link;
 			photo = undefined;
 			show('Saved. The site updates within about a minute.');
