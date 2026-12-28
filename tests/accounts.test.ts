@@ -86,6 +86,25 @@ test('two requests at once link only one', async () => {
 	expect((await db.collection('accounts').get()).size).toBe(1);
 });
 
+test('two requests at once for the same email leave one working login', async () => {
+	for (let round = 0; round < 8; round++) {
+		await Promise.allSettled([createMemberLogin(deps, input), createMemberLogin(deps, input)]);
+		const accounts = (await db.collection('accounts').get()).docs;
+		expect(accounts).toHaveLength(1);
+		expect((await auth.getUser(accounts[0].id)).email).toBe(input.email);
+		await removeMemberLogin(deps, { uid: accounts[0].id, requestedBy: 'uid-zach' });
+		expect(await userCount()).toBe(0);
+	}
+}, 30_000);
+
+test('leaves nothing behind when the login cannot be created', async () => {
+	const failing = Object.create(auth, {
+		createUser: { value: () => Promise.reject(new Error('offline')) }
+	});
+	await expect(createMemberLogin({ auth: failing, db }, input)).rejects.toThrow('offline');
+	expect((await db.collection('accounts').get()).size).toBe(0);
+});
+
 test('replaces an unverified login', async () => {
 	const squatter = await auth.createUser({ email: input.email, password: 'squatter' });
 	const { uid } = await createMemberLogin(deps, input);

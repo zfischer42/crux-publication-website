@@ -30,7 +30,9 @@ service cloud.firestore {
           && d.title is string && d.title.size() <= 100
           && d.linkedin is string && d.linkedin.size() <= 200
           && (d.linkedin == '' || d.linkedin.matches('https://([a-z]+[.])?linkedin[.]com/.*'))
-          && (d.pfp == resource.data.pfp || d.pfp.matches('pfps/' + memberId + '/[^/]+'));
+          && (d.get('pfp', '') == resource.data.get('pfp', '')
+            || d.pfp.matches('pfps/' + memberId + '/[^/]+'))
+          && d.updatedAt is timestamp;
       }
       allow read: if true;
       allow create: if isAdmin();
@@ -68,6 +70,7 @@ service cloud.firestore {
       allow create, update: if request.resource.data.keys().hasOnly(['email', 'signedUpAt'])
         && request.resource.data.email is string
         && request.resource.data.email.size() < 255
+        && id == request.resource.data.email.replace('/', '%2F')
         && request.resource.data.signedUpAt == request.time;
     }
   }

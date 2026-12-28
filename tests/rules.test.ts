@@ -102,8 +102,14 @@ describe('visitors', () => {
 	});
 
 	test('sign up for the newsletter', async () => {
+		const { db } = as(null);
 		const signup = { email: 'a@example.com', signedUpAt: serverTimestamp() };
-		await assertSucceeds(setDoc(doc(as(null).db, 'newsletter-signups', 'a@example.com'), signup));
+		await assertSucceeds(setDoc(doc(db, 'newsletter-signups', 'a@example.com'), signup));
+		await assertFails(
+			setDoc(doc(db, 'newsletter-signups', 'a@example.com'), { ...signup, email: 'b@example.com' })
+		);
+		const slash = { ...signup, email: 'a/b/c@example.com' };
+		await assertSucceeds(setDoc(doc(db, 'newsletter-signups', 'a%2Fb%2Fc@example.com'), slash));
 	});
 });
 
@@ -112,6 +118,14 @@ test('a signed-in user with no linked member gets nothing extra', async () => {
 	await assertFails(updateDoc(doc(db, 'members', 'ann'), { title: 'Changed' }));
 	await assertFails(setDoc(doc(db, 'accounts', 'stranger'), { memberId: 'ann' }));
 	await assertFails(getDocs(collection(db, 'accounts')));
+});
+
+test('a member whose document lacks a photo field can still save', async () => {
+	await env.withSecurityRulesDisabled((context) =>
+		setDoc(doc(context.firestore(), 'members', 'gen'), { name: 'Name', userType: 'general member' })
+	);
+	const profile = { name: 'New name', title: '', linkedin: '', updatedAt: new Date() };
+	await assertSucceeds(updateDoc(doc(as('uid-gen').db, 'members', 'gen'), profile));
 });
 
 describe.each(['gen', 'old'])('member %s', (id) => {
@@ -131,6 +145,7 @@ describe.each(['gen', 'old'])('member %s', (id) => {
 		{ userType: 'board' },
 		{ articles: [] },
 		{ name: '' },
+		{ updatedAt: 'not a time' },
 		{ linkedin: 'javascript:alert(1)' },
 		{ linkedin: 'https://example.com/linkedin.com/' },
 		{ pfp: 'pfps/ann/1.jpg' }

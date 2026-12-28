@@ -35,9 +35,9 @@ async function findUser(auth: Auth, email: string): Promise<UserRecord | null> {
 	}
 }
 
-async function createUser(auth: Auth, email: string): Promise<UserRecord> {
+async function createUser(auth: Auth, uid: string, email: string): Promise<void> {
 	try {
-		return await auth.createUser({ email, emailVerified: false });
+		await auth.createUser({ uid, email, emailVerified: false });
 	} catch (error) {
 		if (hasCode(error, 'auth/email-already-exists')) throw new AccountError('email-in-use');
 		if (hasCode(error, 'auth/invalid-email')) throw new AccountError('invalid-email');
@@ -59,38 +59,41 @@ export async function createMemberLogin(
 	const email = input.email.trim().toLowerCase();
 	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AccountError('invalid-email');
 
-	const accounts = db.collection('accounts');
-	const linkedToMember = accounts.where('memberId', '==', memberId).limit(1);
-
 	if (!memberId || memberId.includes('/')) throw new AccountError('member-not-found');
 	if (!(await db.collection('members').doc(memberId).get()).exists) {
 		throw new AccountError('member-not-found');
 	}
-	if (!(await linkedToMember.get()).empty) throw new AccountError('already-linked');
 
-	let user = await findUser(auth, email);
-	if (user && (await accounts.doc(user.uid).get()).exists) throw new AccountError('email-in-use');
-	if (user && !user.emailVerified && !input.trustExisting) {
-		await auth.deleteUser(user.uid);
-		user = null;
-	}
-	const isNew = !user;
-	const { uid } = user ?? (await createUser(auth, email));
+	const existing = await findUser(auth, email);
+	const keepsExisting = existing && (existing.emailVerified || input.trustExisting);
+	const accounts = db.collection('accounts');
+	const uid = keepsExisting ? existing.uid : accounts.doc().id;
 
-	try {
-		await db.runTransaction(async (transaction) => {
-			// Someone else may have linked this member since the check above
-			if (!(await transaction.get(linkedToMember)).empty) throw new AccountError('already-linked');
-			transaction.create(accounts.doc(uid), {
-				memberId,
-				email,
-				createdBy,
-				createdAt: FieldValue.serverTimestamp()
-			});
+	// Link first, so of two requests at once only one goes on to change logins
+	await db.runTransaction(async (transaction) => {
+		const [sameMember, sameEmail, sameLogin] = await Promise.all([
+			transaction.get(accounts.where('memberId', '==', memberId).limit(1)),
+			transaction.get(accounts.where('email', '==', email).limit(1)),
+			existing ? transaction.get(accounts.doc(existing.uid)) : null
+		]);
+		if (!sameMember.empty) throw new AccountError('already-linked');
+		if (!sameEmail.empty || sameLogin?.exists) throw new AccountError('email-in-use');
+		transaction.create(accounts.doc(uid), {
+			memberId,
+			email,
+			createdBy,
+			createdAt: FieldValue.serverTimestamp()
 		});
-	} catch (error) {
-		if (isNew) await auth.deleteUser(uid);
-		throw error;
+	});
+
+	if (!keepsExisting) {
+		try {
+			if (existing) await auth.deleteUser(existing.uid);
+			await createUser(auth, uid, email);
+		} catch (error) {
+			await accounts.doc(uid).delete();
+			throw error;
+		}
 	}
 	return { uid, email };
 }
