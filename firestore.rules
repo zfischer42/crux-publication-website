@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function accountPath() {
+      return /databases/$(database)/documents/accounts/$(request.auth.uid);
+    }
+    function linkedMember() {
+      return get(accountPath()).data.memberId;
+    }
+    function isMember() {
+      return request.auth != null && exists(accountPath());
+    }
+    function isAdmin() {
+      return isMember()
+        && get(/databases/$(database)/documents/members/$(linkedMember())).data.userType == 'board';
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    match /accounts/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if isAdmin();
+    }
+
+    match /members/{memberId} {
+      function validProfile() {
+        let d = request.resource.data;
+        return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+          && d.title is string && d.title.size() <= 100
+          && d.linkedin is string && d.linkedin.size() <= 200
+          && (d.linkedin == '' || d.linkedin.matches('https://([a-z]+[.])?linkedin[.]com/.*'))
+          && (d.get('pfp', '') == resource.data.get('pfp', '')
+            || d.pfp.matches('pfps/' + memberId + '/[^/]+'))
+          && d.updatedAt is timestamp;
+      }
+      allow read: if true;
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        && (linkedMember() != memberId || !changed().hasAny(['userType']));
+      allow update: if isMember() && linkedMember() == memberId
+        && changed().hasOnly(['name', 'title', 'linkedin', 'pfp', 'updatedAt'])
+        && validProfile();
+    }
+
+    // The collection `members` was copied from. Kept as a read-only fallback.
+    match /authors/{authorId} {
+      allow read: if true;
+    }
+
+    match /article-preview/{slug} {
+      allow read: if true;
+      allow create, update: if isAdmin();
+      allow update: if changed().hasOnly(['views'])
+        && request.resource.data.views == resource.data.get('views', 0) + 1;
+    }
+
+    match /article-content/{slug} {
+      function changedPreview() {
+        return request.resource.data.preview.diff(resource.data.preview).affectedKeys();
+      }
+      allow read: if true;
+      allow create, update: if isAdmin();
+      allow update: if changed().hasOnly(['preview'])
+        && changedPreview().hasOnly(['views'])
+        && request.resource.data.preview.views == resource.data.preview.get('views', 0) + 1;
+    }
+
+    match /newsletter-signups/{id} {
+      allow create, update: if request.resource.data.keys().hasOnly(['email', 'signedUpAt'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 255
+        && id == request.resource.data.email.replace('/', '%2F')
+        && request.resource.data.signedUpAt == request.time;
+    }
+  }
+}

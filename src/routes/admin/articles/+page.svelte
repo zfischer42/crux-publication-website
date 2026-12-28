@@ -52,8 +52,8 @@
 	const authorOptions: MultiSelectOption[] = data.authors.map((a) => ({
 		value: a.id,
 		label: a.name,
-		hint: a.currentAuthor === 'board' ? 'Board' : undefined,
-		hidden: a.currentAuthor === 'past member'
+		hint: a.userType === 'board' ? 'Board' : undefined,
+		hidden: a.userType === 'past member'
 	}));
 
 	// Categories: the site's standard ones plus any already used on an article.

@@ -186,17 +186,17 @@
 
 	$: statusCounts = {
 		all: sortedAuthors.length,
-		board: sortedAuthors.filter((a) => normalizeAuthorStatus(a.currentAuthor) === 'board').length,
+		board: sortedAuthors.filter((a) => normalizeAuthorStatus(a.userType) === 'board').length,
 		'general member': sortedAuthors.filter(
-			(a) => normalizeAuthorStatus(a.currentAuthor) === 'general member'
+			(a) => normalizeAuthorStatus(a.userType) === 'general member'
 		).length,
 		'past member': sortedAuthors.filter(
-			(a) => normalizeAuthorStatus(a.currentAuthor) === 'past member'
+			(a) => normalizeAuthorStatus(a.userType) === 'past member'
 		).length
 	};
 
 	$: filteredAuthors = sortedAuthors.filter((author) => {
-		if (statusFilter !== 'all' && normalizeAuthorStatus(author.currentAuthor) !== statusFilter) {
+		if (statusFilter !== 'all' && normalizeAuthorStatus(author.userType) !== statusFilter) {
 			return false;
 		}
 		return matchesAuthor(author, compiledSearch);
@@ -267,7 +267,7 @@
 		newAuthorTitle = author.title || '';
 		newAuthorLinkedIn = author.linkedin || '';
 		newAuthorArticles = author.articles || [];
-		newAuthorCurrent = author.currentAuthor !== undefined ? author.currentAuthor : "general member";
+		newAuthorCurrent = author.userType !== undefined ? author.userType : "general member";
 
 		// Set profile image if exists - use display URL for preview, keep original path for saving
 		if (author.pfp) {
@@ -370,7 +370,7 @@
 				linkedin: newAuthorLinkedIn.trim(),
 				pfp: pfpUrl,
 				articles: newAuthorArticles,
-				currentAuthor: newAuthorCurrent,
+				userType: newAuthorCurrent,
 				updatedAt: new Date()
 			};
 
@@ -391,7 +391,7 @@
 			}
 
 			// Save to authors collection
-			await setDoc(doc(db, 'authors', authorId), authorData);
+			await setDoc(doc(db, 'members', authorId), authorData);
 
 			// Update articles to include this author (both preview and content collections)
 			if (newAuthorArticles.length > 0) {
@@ -456,7 +456,7 @@
 	async function loadExistingAuthors() {
 		console.log('loadExistingAuthors called');
 		try {
-			const authorsRef = collection(db, 'authors');
+			const authorsRef = collection(db, 'members');
 			const snapshot = await getDocs(authorsRef);
 			const authorsData = snapshot.docs.map((doc) => ({
 				id: doc.id,
@@ -747,7 +747,7 @@
 							{#each filteredAuthors as author (author.id)}
 								{@const isSelected = selectedAuthor?.id === author.id}
 								{@const articleCount = author.articles?.length || 0}
-								{@const normalizedStatus = normalizeAuthorStatus(author.currentAuthor)}
+								{@const normalizedStatus = normalizeAuthorStatus(author.userType)}
 								<li
 									class="flex items-center transition-colors {isSelected
 										? 'bg-blue-50'

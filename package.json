@@ -9,14 +9,17 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
-		"format": "prettier --write ."
+		"format": "prettier --write .",
+		"test": "npx firebase-tools@14 emulators:exec --project demo-crux --only auth,firestore,storage \"vitest run\""
 	},
 	"devDependencies": {
+		"@firebase/rules-unit-testing": "^6.0.0",
 		"@sveltejs/adapter-auto": "^3.0.0",
 		"@sveltejs/adapter-vercel": "^6.3.4",
 		"@sveltejs/kit": "^2.70.3",
 		"@sveltejs/vite-plugin-svelte": "^3.0.0",
 		"@types/eslint": "^8.56.7",
+		"@types/node": "^24.19.5",
 		"autoprefixer": "^10.4.19",
 		"daisyui": "^4.12.10",
 		"eslint": "^9.0.0",
@@ -33,13 +36,15 @@
 		"tslib": "^2.4.1",
 		"typescript": "^5.0.0",
 		"typescript-eslint": "^8.0.0-alpha.20",
-		"vite": "^5.0.3"
+		"vite": "^5.0.3",
+		"vitest": "^3.2.7"
 	},
 	"type": "module",
 	"dependencies": {
 		"@supabase/supabase-js": "^2.44.4",
 		"@tinymce/tinymce-svelte": "^3.0.0",
 		"firebase": "^13.2.0",
+		"firebase-admin": "^14.7.0",
 		"pdfjs-dist": "^5.3.31",
 		"tinymce": "^8.10.1"
 	},

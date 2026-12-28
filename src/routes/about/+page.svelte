@@ -13,7 +13,7 @@
 		title?: string;
 		linkedin?: string;
 		pfp?: string;
-		currentAuthor: string;
+		userType: string;
 		profilePic: string;
 	}
 

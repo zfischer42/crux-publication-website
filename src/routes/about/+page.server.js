@@ -4,7 +4,7 @@ import { db } from '$lib/services/firebase.client';
 export async function load() {
     try {
         // Get all authors from Firebase
-        const authorsRef = collection(db, 'authors');
+        const authorsRef = collection(db, 'members');
         const snapshot = await getDocs(authorsRef);
         
         const allAuthors = snapshot.docs.map((doc) => {
@@ -15,14 +15,14 @@ export async function load() {
                 title: data.title,
                 linkedin: data.linkedin,
                 pfp: data.pfp,
-                currentAuthor: data.currentAuthor
+                userType: data.userType
             };
         });
 
         // Separate board members, current members, and past members
-        const currentBoard = allAuthors.filter(author => author.currentAuthor === "board")
-        const currentAuthors = allAuthors.filter(author => author.currentAuthor === "general member");
-        const pastAuthors = allAuthors.filter(author => author.currentAuthor === "past member");
+        const currentBoard = allAuthors.filter(author => author.userType === "board")
+        const currentAuthors = allAuthors.filter(author => author.userType === "general member");
+        const pastAuthors = allAuthors.filter(author => author.userType === "past member");
 
         return {
             currentBoard,
