@@ -19,7 +19,7 @@ let loadedAt = 0;
 let loading: Promise<AuthorDirectory> | null = null;
 
 async function fetchDirectory(): Promise<AuthorDirectory> {
-	const snapshot = await getDocs(collection(db, 'authors'));
+	const snapshot = await getDocs(collection(db, 'members'));
 	const directory: AuthorDirectory = { profiles: new Map(), idsByName: new Map(), info: new Map() };
 	for (const doc of snapshot.docs) {
 		const { name, pfp } = doc.data();

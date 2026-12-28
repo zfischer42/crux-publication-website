@@ -1,10 +1,10 @@
 import { initializeApp        } from 'firebase/app';
-import { getAuth              } from 'firebase/auth';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { browser              } from '$app/environment';
-import { getFirestore         } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { doc                  } from "firebase/firestore"; 
 import { setDoc               } from "firebase/firestore"; 
-import { getStorage           } from "firebase/storage";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
 import { ref                  } from "firebase/storage"; 
 import { uploadBytes          } from "firebase/storage"; 
 import type { FirebaseApp     } from 'firebase/app';
@@ -14,7 +14,14 @@ import type { Auth            } from 'firebase/auth';
 import type { ArticlePreview, Content         } from './article.types';
 import { resolveAuthors } from './firebase.services';
 
-const FIREBASE_CONFIG = {
+// Set by `npm run dev:local` to use the Firebase emulators instead of live data
+const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === '1';
+
+const FIREBASE_CONFIG = USE_EMULATORS ? {
+    apiKey            : "demo",
+    projectId         : "demo-crux",
+    storageBucket     : "demo-crux.appspot.com",
+} : {
     apiKey            : import.meta.env.VITE_FIREBASE_API_KEY,
     appId             : import.meta.env.VITE_FIREBASE_APP_ID,
     authDomain        : import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -28,6 +35,11 @@ export const app     : FirebaseApp     = initializeApp(FIREBASE_CONFIG);
 export const db      : Firestore       = getFirestore(app);
 export const storage : FirebaseStorage = getStorage(app);
 
+if (USE_EMULATORS) {
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+}
+
 export let auth: Auth;
 
 export const initializeFirebase = () => {
@@ -37,6 +49,7 @@ export const initializeFirebase = () => {
     }
     if (!auth) {
         auth = getAuth(app);
+        if (USE_EMULATORS) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     }
 
     console.log("After firebase is initialized", db);

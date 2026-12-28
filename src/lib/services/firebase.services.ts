@@ -40,23 +40,23 @@ function safeToDate(dateValue: any): Date {
 export interface AuthorOption {
     id: string,
     name: string,
-    currentAuthor: string, // 'board' | 'general member' | 'past member'
+    userType: string, // 'board' | 'general member' | 'past member'
 }
 
 /**
- * Get every author in the 'authors' collection, sorted by name.
+ * Get every author in the 'members' collection, sorted by name.
  * Authors without a status are treated as general members (same default as the authors editor).
  */
 export async function getAllAuthors(): Promise<AuthorOption[]> {
     try {
-        const authorsSnap = await getDocs(collection(db, 'authors'));
+        const authorsSnap = await getDocs(collection(db, 'members'));
         return authorsSnap.docs
             .map(doc => {
                 const data = doc.data();
                 return {
                     id: doc.id,
                     name: data.name || doc.id,
-                    currentAuthor: data.currentAuthor ?? 'general member',
+                    userType: data.userType ?? 'general member',
                 };
             })
             .sort((a, b) => a.name.localeCompare(b.name));
