@@ -67,8 +67,8 @@ export async function getAllAuthors(): Promise<AuthorOption[]> {
 }
 
 /**
- * Parse an author string (potentially containing multiple collaborators separated by ',', '&', or 'and')
- * and merge resolved author IDs with any existing author IDs on the article.
+ * The article's author IDs. Older articles without any fall back to their author string (potentially
+ * containing multiple collaborators separated by ',', '&', or 'and').
  */
 export async function resolveAuthors(existingAuthors: string[] = [], authorString: string = ''): Promise<string[]> {
     const resolvedIds: string[] = [];
@@ -90,6 +90,9 @@ export async function resolveAuthors(existingAuthors: string[] = [], authorStrin
             }
         }
     }
+
+    // A member can change their name, so the names saved with the article may be out of date
+    if (resolvedIds.length > 0) return resolvedIds;
 
     if (authorString && typeof authorString === 'string') {
         const trimmedFull = authorString.trim();

@@ -196,6 +196,15 @@
 					</button>
 				{/if}
 
+				{#if $session.memberId}
+					<button
+						on:click={() => goto('/admin/profile')}
+						class="btn btn-primary w-full font-normal"
+					>
+						My Profile
+					</button>
+				{/if}
+
 				<div class="pt-4 border-t">
 					<button on:click={logout} class="btn btn-secondary w-full mb-2">
 						<span class="text-gray-900 font-normal">Logout</span>
