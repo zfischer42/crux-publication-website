@@ -10,7 +10,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
-		"test": "npx firebase-tools@14 emulators:exec --project demo-crux --only auth,firestore,storage \"vitest run\""
+		"test": "npx firebase-tools@14 emulators:exec --project demo-crux --only auth,firestore,storage \"vitest run\"",
+		"dev:local": "npx firebase-tools@14 emulators:exec --project demo-crux --only auth,firestore,storage \"node scripts/seed-local.mjs && VITE_USE_EMULATORS=1 vite dev\""
 	},
 	"devDependencies": {
 		"@firebase/rules-unit-testing": "^6.0.0",

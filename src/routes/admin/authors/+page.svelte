@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { session } from '$lib/services/session';
 	import { db, storage } from '$lib/services/firebase.client';
 	import {
 		doc,
-		setDoc,
+		runTransaction,
 		collection,
 		getDocs,
 		updateDoc,
@@ -14,6 +13,11 @@
 	import { goto } from '$app/navigation';
 	import { onDestroy, onMount } from 'svelte';
 	import ImageCropperModal from '$lib/components/ImageCropperModal.svelte';
+	import MemberLogin from '$lib/components/MemberLogin.svelte';
+	import { createLogin, listLogins, type Login } from '$lib/services/accounts.client';
+	import { sendPasswordLink } from '$lib/services/auth';
+	import { authorIdFor, changedFields } from '$lib/services/author-form';
+	import { session } from '$lib/services/session';
 
 	// DATA MANAGEMENT
 	export let data;
@@ -41,12 +45,30 @@
 	let newAuthorLinkedIn = '';
 	let newAuthorArticles: string[] = [];
 	let newAuthorCurrent = "general member"; // Default to true for new authors
+	let newAuthorEmail = ''; // Optional, creates a login along with a new profile
 	let authorStatus = 'Changes pending';
+	let saving = false;
+
+	// Logins by member ID, or null until they load
+	let logins: Map<string, Login> | null = null;
+	let loginsFailed = false;
+	let onlyWithoutLogin = false;
+
+	async function loadLogins() {
+		try {
+			logins = await listLogins();
+			loginsFailed = false;
+		} catch (error) {
+			console.error('Error loading logins:', error);
+			loginsFailed = true;
+		}
+	}
 
 	// Load existing authors
 	let existingAuthors: any[] = [];
 	let selectedAuthor: any = null;
 	let isEditing = false;
+	$: isOwnProfile = isEditing && selectedAuthor?.id === $session.memberId;
 
 	// Live search & filter state for existing authors
 	type AuthorStatusFilter = 'all' | 'board' | 'general member' | 'past member';
@@ -195,7 +217,10 @@
 		).length
 	};
 
+	$: withoutLoginCount = logins ? sortedAuthors.filter((a) => !logins?.has(a.id)).length : 0;
+
 	$: filteredAuthors = sortedAuthors.filter((author) => {
+		if (onlyWithoutLogin && logins?.has(author.id)) return false;
 		if (statusFilter !== 'all' && normalizeAuthorStatus(author.userType) !== statusFilter) {
 			return false;
 		}
@@ -205,7 +230,7 @@
 	$: {
 		const count = filteredAuthors.length;
 		const total = existingAuthors.length;
-		const hasFilters = searchQuery.trim() !== '' || statusFilter !== 'all';
+		const hasFilters = searchQuery.trim() !== '' || statusFilter !== 'all' || onlyWithoutLogin;
 		if (typeof window !== 'undefined' && total > 0) {
 			clearTimeout(announceTimer);
 			announceTimer = setTimeout(() => {
@@ -223,6 +248,7 @@
 	function resetAuthorFilters() {
 		searchQuery = '';
 		statusFilter = 'all';
+		onlyWithoutLogin = false;
 	}
 
 	// Author Headshot Cropper Modal state
@@ -232,7 +258,7 @@
 
 	// Auto-load authors when component mounts
 	onMount(async () => {
-		await loadExistingAuthors();
+		await Promise.all([loadExistingAuthors(), loadLogins()]);
 	});
 
 	// Navigation
@@ -252,6 +278,20 @@
 			console.error('Error getting image URL:', error);
 			return '';
 		}
+	}
+
+	// The form as it was when the author was opened, to tell what has been edited since
+	let openedProfile: Partial<ReturnType<typeof readForm>> = {};
+
+	function readForm(pfp: string) {
+		return {
+			name: newAuthorName.trim(),
+			title: newAuthorTitle.trim(),
+			linkedin: newAuthorLinkedIn.trim(),
+			pfp,
+			articles: newAuthorArticles,
+			userType: newAuthorCurrent
+		};
 	}
 
 	/**
@@ -281,6 +321,7 @@
 			newAuthorPFP = { type: '', src: '' };
 		}
 
+		openedProfile = readForm(author.pfp || '');
 		authorStatus = 'Editing existing author';
 	}
 
@@ -298,6 +339,7 @@
 		newAuthorArticles = [];
 		newAuthorCurrent = "general member"; // Reset to default general member for new authors
 		newAuthorPFP = { type: '', src: '' };
+		newAuthorEmail = '';
 
 		authorStatus = 'Changes pending';
 	}
@@ -338,11 +380,25 @@
 	 * Function to save new author to database or update existing one
 	 */
 	async function handleAuthorSubmit() {
+		if (saving) return;
+		saving = true;
+		try {
+			await saveAuthor();
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function saveAuthor() {
 		authorStatus = 'Loading';
 
 		// Validate author fields
 		if (!newAuthorName.trim()) {
 			authorStatus = 'Author name is required';
+			return;
+		}
+		if (!isEditing && !authorIdFor(newAuthorName)) {
+			authorStatus = 'Use at least one letter from A to Z or a number in the name.';
 			return;
 		}
 
@@ -363,35 +419,39 @@
 				pfpUrl = newAuthorPFP.src;
 			}
 
-			// Create author object
-			const authorData: any = {
-				name: newAuthorName.trim(),
-				title: newAuthorTitle.trim(),
-				linkedin: newAuthorLinkedIn.trim(),
-				pfp: pfpUrl,
-				articles: newAuthorArticles,
-				userType: newAuthorCurrent,
-				updatedAt: new Date()
-			};
+			const profile = readForm(pfpUrl);
 
-			// Use existing ID if editing, otherwise generate new one
-			const authorId =
-				isEditing && selectedAuthor
-					? selectedAuthor.id
-					: newAuthorName
-							.toLowerCase()
-							.replace(/\s+/g, '-')
-							.replace(/[^a-z0-9-]/g, '');
+			const email = newAuthorEmail.trim();
+			const wasEditing = isEditing;
+			const authorId = isEditing ? selectedAuthor.id : authorIdFor(newAuthorName);
+			const authorRef = doc(db, 'members', authorId);
 
-			// Preserve original creation date if editing
-			if (isEditing && selectedAuthor && selectedAuthor.createdAt) {
-				authorData.createdAt = selectedAuthor.createdAt;
+			if (isEditing) {
+				// Write only what changed here, so an edit the member made meanwhile is kept
+				await updateDoc(authorRef, {
+					...changedFields(openedProfile, profile),
+					updatedAt: new Date()
+				});
 			} else {
-				authorData.createdAt = new Date();
+				const created = await runTransaction(db, async (transaction) => {
+					if ((await transaction.get(authorRef)).exists()) return false;
+					transaction.set(authorRef, {
+						...profile,
+						createdAt: new Date(),
+						updatedAt: new Date()
+					});
+					return true;
+				});
+				if (!created) {
+					authorStatus =
+						'A member with this name already exists. Edit that profile, or add a middle initial.';
+					return;
+				}
+				// If a later step fails, saving again should finish this profile, not add another
+				selectedAuthor = { id: authorId, ...profile, articles: [] };
+				openedProfile = { ...profile };
+				isEditing = true;
 			}
-
-			// Save to authors collection
-			await setDoc(doc(db, 'members', authorId), authorData);
 
 			// Update articles to include this author (both preview and content collections)
 			if (newAuthorArticles.length > 0) {
@@ -431,23 +491,38 @@
 				}
 			}
 
-			if (isEditing) {
-				console.log('Author updated successfully!');
-				authorStatus = 'Author updated successfully!';
-			} else {
-				console.log('Author added successfully!');
-				authorStatus = 'Author added successfully!';
-			}
-
 			// Reset form
 			createNewAuthor();
 
 			// Reload authors list to show updated data
 			await loadExistingAuthors();
+
+			authorStatus = wasEditing ? 'Author updated successfully!' : 'Author added successfully!';
+			if (!wasEditing && email) await addLogin(authorId, email);
 		} catch (error) {
 			console.error('Error saving author:', error);
 			authorStatus = 'Failed to save author: ' + (error as Error).message;
 		}
+	}
+
+	/** Create a login for a profile that was just saved. If it fails, open the profile to retry. */
+	async function addLogin(authorId: string, email: string) {
+		authorStatus = 'Profile saved. Creating the login...';
+		let problem = "the password email didn't send. Try Send password link.";
+		try {
+			const login = await createLogin(authorId, email).catch((error) => {
+				problem = `the login wasn't created. ${(error as Error).message}`;
+				throw error;
+			});
+			await sendPasswordLink(login.email);
+			authorStatus = 'Profile saved, and a password link was sent. It works for about an hour.';
+		} catch (error) {
+			console.error('Error creating login:', error);
+			const saved = existingAuthors.find((author) => author.id === authorId);
+			if (saved) selectAuthor(saved);
+			authorStatus = `Profile saved, but ${problem}`;
+		}
+		await loadLogins();
 	}
 
 	/**
@@ -543,10 +618,18 @@
 				<div class="form-control">
 					{#each authorLabels as author}
 						<label class="label cursor-pointer justify-start gap-3">
-							<input type="radio" bind:group={newAuthorCurrent} value={author.value} class="w-4 h-4 text-neutral-primary border-default-medium bg-neutral-secondary-medium rounded-full checked:border-brand border-default" />
-							<span class="label-text">{author.label}</span>
+							<input type="radio" bind:group={newAuthorCurrent} value={author.value} disabled={isOwnProfile} class="w-4 h-4 text-neutral-primary border-default-medium bg-neutral-secondary-medium rounded-full checked:border-brand border-default" />
+							<span class="label-text">
+								{author.label}
+								{#if author.value === 'board'}
+									<span class="text-gray-600">(can edit the whole site)</span>
+								{/if}
+							</span>
 						</label>
 					{/each}
+					{#if isOwnProfile}
+						<p class="text-sm text-gray-600">Another board member has to change your status.</p>
+					{/if}
 				</div>
 
 				<!-- Profile Photo Upload -->
@@ -630,10 +713,24 @@
 					{/if}
 				</div>
 
+				{#if !isEditing}
+					<label class="input input-bordered flex items-center gap-2">
+						Email:
+						<input
+							bind:value={newAuthorEmail}
+							type="email"
+							autocomplete="off"
+							class="grow min-w-0"
+							placeholder="Optional, creates a login"
+						/>
+					</label>
+				{/if}
+
 				<!-- Save Button -->
 				<div class="mt-4 justify-items-center w-full flex flex-col">
 					<button
 						class="flex flex-row btn text-lg bg-green-600 hover:bg-green-700 w-100"
+						disabled={saving}
 						on:click={handleAuthorSubmit}
 					>
 						{isEditing ? 'Update Author' : 'Save Author'}
@@ -642,6 +739,20 @@
 						{authorStatus}
 					</div>
 				</div>
+
+				{#if isEditing && selectedAuthor && logins}
+					<MemberLogin
+						memberId={selectedAuthor.id}
+						name={selectedAuthor.name}
+						login={logins.get(selectedAuthor.id)}
+						on:change={loadLogins}
+					/>
+				{:else if isEditing && loginsFailed}
+					<p class="text-sm text-red-700">
+						Couldn't load logins.
+						<button type="button" class="underline" on:click={loadLogins}>Try again</button>
+					</p>
+				{/if}
 			</div>
 		</div>
 
@@ -651,7 +762,7 @@
 				<div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
 					<h2 class="text-2xl font-bold text-gray-900">Existing Authors</h2>
 					<div class="text-sm text-gray-600 tabular-nums">
-						{#if searchQuery.trim() || statusFilter !== 'all'}
+						{#if searchQuery.trim() || statusFilter !== 'all' || onlyWithoutLogin}
 							Showing {filteredAuthors.length} of {existingAuthors.length}
 						{:else}
 							{existingAuthors.length} total
@@ -730,6 +841,18 @@
 								</span>
 							</button>
 						{/each}
+						{#if logins}
+							<button
+								type="button"
+								aria-pressed={onlyWithoutLogin}
+								on:click={() => (onlyWithoutLogin = !onlyWithoutLogin)}
+								class="inline-flex items-center gap-1.5 px-3 py-1 min-h-[32px] rounded-full text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#315bb0] {onlyWithoutLogin
+									? 'bg-[#315bb0] text-white'
+									: 'bg-gray-100 text-gray-700 hover:bg-gray-200'}"
+							>
+								No login ({withoutLoginCount})
+							</button>
+						{/if}
 					</div>
 				</search>
 
@@ -814,6 +937,9 @@
 
 										<!-- Status Badge -->
 										<div class="shrink-0">
+											{#if logins && !logins.has(author.id)}
+												<span class="badge badge-ghost badge-sm">No login</span>
+											{/if}
 											{#if normalizedStatus === 'past member'}
 												<span class="badge badge-outline badge-sm text-gray-500">Past</span>
 											{:else if normalizedStatus === 'board'}

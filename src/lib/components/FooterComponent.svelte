@@ -54,7 +54,7 @@
 			on:click|preventDefault={goToAdmin}
 			class="btn btn-accent btn-sm whitespace-nowrap text-white font-medium"
 		>
-			Admin Login →
+			Member Login →
 		</a>
 	</nav>
 	<!--<nav>

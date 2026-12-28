@@ -1,27 +1,15 @@
-/** @type {import('./$types').LayoutLoad} */
-
+import { browser } from '$app/environment';
 import { initializeFirebase } from '$lib/services/firebase.client';
-import { auth               } from '$lib/services/firebase.client';
-import { browser            } from '$app/environment';
-import { onAuthStateChanged } from 'firebase/auth';
+import type { LayoutLoad } from './$types';
 
-export async function load({ url }) {
-    if (browser) {
-        try {
-            initializeFirebase();
-        } catch (ex) {
-            console.error(ex);
-        }
-    }
-    
-    function getAuthUser() {
-        return new Promise((resolve) => {
-            onAuthStateChanged(auth, (user) => resolve(user ? user : false));
-        });
-    }
+export const load: LayoutLoad = async ({ url }) => {
+	if (browser) {
+		try {
+			initializeFirebase();
+		} catch (ex) {
+			console.error(ex);
+		}
+	}
 
-    return {
-        getAuthUser: getAuthUser,
-        url: url.pathname
-    };
-}
+	return { url: url.pathname };
+};

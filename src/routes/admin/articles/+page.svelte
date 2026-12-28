@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { session } from '$lib/services/session';
 	import { addArticle, db, storage } from '$lib/services/firebase.client';
 	import { auth } from '$lib/services/firebase.client';
 	import { doc, setDoc } from 'firebase/firestore';
