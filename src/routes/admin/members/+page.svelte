@@ -235,8 +235,8 @@
 			clearTimeout(announceTimer);
 			announceTimer = setTimeout(() => {
 				liveAnnouncement = hasFilters
-					? `Showing ${count} of ${total} authors`
-					: `Showing all ${total} authors`;
+					? `Showing ${count} of ${total} members`
+					: `Showing all ${total} members`;
 			}, 300);
 		}
 	}
@@ -322,7 +322,7 @@
 		}
 
 		openedProfile = readForm(author.pfp || '');
-		authorStatus = 'Editing existing author';
+		authorStatus = 'Editing existing member';
 	}
 
 	/**
@@ -394,7 +394,7 @@
 
 		// Validate author fields
 		if (!newAuthorName.trim()) {
-			authorStatus = 'Author name is required';
+			authorStatus = 'Member name is required';
 			return;
 		}
 		if (!isEditing && !authorIdFor(newAuthorName)) {
@@ -497,11 +497,11 @@
 			// Reload authors list to show updated data
 			await loadExistingAuthors();
 
-			authorStatus = wasEditing ? 'Author updated successfully!' : 'Author added successfully!';
+			authorStatus = wasEditing ? 'Member updated successfully!' : 'Member added successfully!';
 			if (!wasEditing && email) await addLogin(authorId, email);
 		} catch (error) {
 			console.error('Error saving author:', error);
-			authorStatus = 'Failed to save author: ' + (error as Error).message;
+			authorStatus = 'Failed to save member: ' + (error as Error).message;
 		}
 	}
 
@@ -566,8 +566,8 @@
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-8">
 			<div>
-				<h1 class="text-3xl font-bold text-gray-900">Author Management</h1>
-				<p class="text-gray-600 mt-2">Create and manage authors</p>
+				<h1 class="text-3xl font-bold text-gray-900">Member Management</h1>
+				<p class="text-gray-600 mt-2">Create and manage members</p>
 			</div>
 			<div class="flex gap-2">
 				<button on:click={goBack} class="btn btn-sm btn-accent"> ← Back </button>
@@ -578,14 +578,14 @@
 		<div class="bg-white rounded-lg shadow-md p-6">
 			<div class="flex flex-row justify-between mb-6">
 				<div class="text-3xl font-bold">
-					{isEditing ? 'Edit Author:' : 'New Author:'}
+					{isEditing ? 'Edit Member:' : 'New Member:'}
 					{#if isEditing && selectedAuthor}
 						<span class="text-lg text-gray-600 ml-2">({selectedAuthor.name})</span>
 					{/if}
 				</div>
 				<div class="flex gap-2">
 					{#if isEditing}
-						<button class="btn btn-sm btn-secondary" on:click={createNewAuthor}>New Author</button>
+						<button class="btn btn-sm btn-secondary" on:click={createNewAuthor}>New Member</button>
 					{/if}
 				</div>
 			</div>
@@ -733,7 +733,7 @@
 						disabled={saving}
 						on:click={handleAuthorSubmit}
 					>
-						{isEditing ? 'Update Author' : 'Save Author'}
+						{isEditing ? 'Update Member' : 'Save Member'}
 					</button>
 					<div class="flex flex-row text-zinc-400 text-sm font-semibold mt-1">
 						{authorStatus}
@@ -760,7 +760,7 @@
 		{#if existingAuthors.length > 0}
 			<section class="mt-8 bg-white rounded-lg shadow-md p-6">
 				<div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-					<h2 class="text-2xl font-bold text-gray-900">Existing Authors</h2>
+					<h2 class="text-2xl font-bold text-gray-900">Existing Members</h2>
 					<div class="text-sm text-gray-600 tabular-nums">
 						{#if searchQuery.trim() || statusFilter !== 'all' || onlyWithoutLogin}
 							Showing {filteredAuthors.length} of {existingAuthors.length}
@@ -774,7 +774,7 @@
 				<search class="mb-4 space-y-3">
 					<div class="flex flex-col gap-1">
 						<label for="author-search" class="text-sm font-medium text-gray-700">
-							Filter by author name or role
+							Filter by member name or role
 						</label>
 						<div class="relative flex items-center">
 							<svg
@@ -985,7 +985,7 @@
 				{:else}
 					<div class="border border-dashed border-gray-300 rounded-lg p-6 text-center">
 						<p class="text-sm text-gray-600">
-							No authors match your current filter{searchQuery.trim()
+							No members match your current filter{searchQuery.trim()
 								? ` (“${searchQuery.trim()}”)`
 								: ''}.
 						</p>

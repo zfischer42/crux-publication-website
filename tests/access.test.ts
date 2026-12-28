@@ -12,7 +12,7 @@ test.each([
 test.each([
 	['/admin/articles', 'admin', true],
 	['/admin/articles', 'member', false],
-	['/admin/authors', 'member', false],
+	['/admin/members', 'member', false],
 	['/admin/featured', 'member', false],
 	['/admin/something-new', 'member', false],
 	['/admin/profile', 'admin', true],

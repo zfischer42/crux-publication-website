@@ -189,10 +189,10 @@
 					</button>
 
 					<button
-						on:click={() => goto('/admin/authors')}
+						on:click={() => goto('/admin/members')}
 						class="btn btn-primary w-full font-normal"
 					>
-						Author Management
+						Member Management
 					</button>
 				{/if}
 

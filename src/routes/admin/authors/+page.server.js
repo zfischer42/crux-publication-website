@@ -1,11 +1,6 @@
-import { getArticles } from '$lib/services/firebase.services';
+import { redirect } from '@sveltejs/kit';
 
-export async function load() {
-    // Query Firestore for articles
-    const articles = await getArticles('All');
-
-    // Pass articles to the frontend
-    return {
-        articles,
-    };
+// The page moved to /admin/members; this keeps old bookmarks working.
+export function load() {
+	redirect(308, '/admin/members');
 }
