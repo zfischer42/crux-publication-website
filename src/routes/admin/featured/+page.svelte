@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { session } from '$lib/services/session';
 	import { goto } from '$app/navigation';
 	import FeaturedDropdownComponent from '$lib/components/FeaturedDropdownComponent.svelte';
 

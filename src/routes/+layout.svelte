@@ -11,41 +11,14 @@
 	$: path = $page.url.pathname; // @param {string} currentPath
 
 	import { onMount } from 'svelte';
-	import { session } from '$lib/services/session';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { signOut } from 'firebase/auth';
-	import { auth } from '$lib/services/firebase.client';
-	import type { LayoutData } from './$types';
-	export let data: LayoutData;
-
-	export let loading: boolean = true;
-	export let loggedIn: boolean = false;
-
-	session.subscribe((cur: any) => {
-		loading = cur?.loading;
-		loggedIn = cur?.loggedIn;
-	});
+	import { watchSession } from '$lib/services/auth';
+	import { afterNavigate } from '$app/navigation';
 
 	// The layout stays mounted between pages, so the mobile menu has to be closed by hand.
 	let menuOpen = false;
 	afterNavigate(() => (menuOpen = false));
 
-	onMount(async () => {
-		const user: any = await data.getAuthUser();
-		const loggedIn = !!user && user?.emailVerified;
-		session.update((cur: any) => {
-			loading = false;
-			return {
-				...cur,
-				user,
-				loggedIn,
-				loading: false
-			};
-		});
-		if (loggedIn) {
-			goto('/admin');
-		}
-	});
+	onMount(watchSession);
 </script>
 
 <div class="relative flex flex-col h-screen justify-between">

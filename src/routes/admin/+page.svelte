@@ -1,107 +1,89 @@
 <script lang="ts">
-	import { session } from '$lib/services/session';
-	import { auth } from '$lib/services/firebase.client';
-	import {
-		signInWithEmailAndPassword,
-		signOut,
-		onAuthStateChanged,
-		type UserCredential
-	} from 'firebase/auth';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { signInMessage } from '$lib/services/access';
+	import { sendPasswordLink } from '$lib/services/auth';
+	import { auth } from '$lib/services/firebase.client';
+	import { session } from '$lib/services/session';
+	import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 
-	// AUTHENTICATION
-	let email: string = '';
-	let password: string = '';
+	let email = '';
+	let password = '';
+	let busy = false;
+	let message = '';
+	let failed = false;
 
-	// Reactive login state from session store
-	$: loggedIn = $session?.loggedIn || false;
+	const RESET_SENT =
+		'If that email has an account, a link is on its way. It works for about an hour.';
 
-	// Navigation functions
-	function goToFeatured() {
-		goto('/admin/featured');
+	function show(text: string, isError = false) {
+		message = text;
+		failed = isError;
 	}
 
-	function goToArticles() {
-		goto('/admin/articles');
+	async function login() {
+		if (busy) return;
+		busy = true;
+		show('');
+		try {
+			await signInWithEmailAndPassword(auth, email.trim(), password);
+			password = '';
+		} catch (error) {
+			console.error('Login error:', error);
+			show(signInMessage((error as { code?: string }).code ?? ''), true);
+		} finally {
+			busy = false;
+		}
 	}
 
-	function goToAuthors() {
-		goto('/admin/authors');
+	async function resetPassword() {
+		if (busy) return;
+		if (!email.trim()) {
+			show('Enter your email first, then choose "Forgot password?" again.', true);
+			return;
+		}
+		busy = true;
+		show('');
+		try {
+			await sendPasswordLink(email);
+			show(RESET_SENT);
+		} catch (error) {
+			const code = (error as { code?: string }).code;
+			if (code === 'auth/user-not-found') {
+				show(RESET_SENT); // Don't reveal who has an account
+			} else if (code === 'auth/invalid-email') {
+				show('That is not a valid email.', true);
+			} else {
+				console.error('Password reset error:', error);
+				show("Couldn't send the link. Please try again in a few minutes.", true);
+			}
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function logout() {
+		try {
+			await signOut(auth);
+		} catch (error) {
+			console.error('Logout error:', error);
+		}
 	}
 
 	function goHome() {
 		window.location.href = '/';
 	}
-
-	// Check authentication state on mount
-	onMount(() => {
-		const unsubscribe = onAuthStateChanged(auth, (user) => {
-			if (user) {
-				session.set({
-					loggedIn: true,
-					user: {
-						displayName: user.displayName,
-						email: user.email,
-						photoURL: user.photoURL,
-						uid: user.uid
-					}
-				});
-			} else {
-				session.set({
-					loggedIn: false,
-					user: null
-				});
-			}
-		});
-
-		return unsubscribe;
-	});
-
-	// Log in function
-	async function loginWithMail() {
-		console.log('loginWithMail called');
-		try {
-			const result = await signInWithEmailAndPassword(auth, email, password);
-			const { user }: UserCredential = result;
-			session.set({
-				loggedIn: true,
-				user: {
-					displayName: user?.displayName,
-					email: user?.email,
-					photoURL: user?.photoURL,
-					uid: user?.uid
-				}
-			});
-		} catch (error) {
-			console.error('Login error:', error);
-		}
-	}
-
-	// Log out function
-	async function logout() {
-		try {
-			await signOut(auth);
-			session.set({
-				loggedIn: false,
-				user: null
-			});
-		} catch (error) {
-			console.error('Logout error:', error);
-		}
-	}
 </script>
 
 <div class="min-h-screen bg-gray-100 flex items-center justify-center p-4">
 	<div class="max-w-md w-full bg-white rounded-lg shadow-md p-6 sm:p-8">
-		{#if !loggedIn}
+		{#if !$session.loggedIn}
 			<!-- Login Form -->
 			<div class="text-center mb-8">
-				<h1 class="text-3xl font-bold text-gray-900">Admin Access</h1>
+				<h1 class="text-3xl font-bold text-gray-900">Member Login</h1>
 				<p class="text-gray-600 mt-2">Please log in to continue</p>
 			</div>
 
-			<div class="space-y-4">
+			<form class="space-y-4" on:submit|preventDefault={login}>
 				<!-- Email input -->
 				<label class="input input-bordered flex items-center gap-2">
 					<svg
@@ -114,7 +96,15 @@
 							d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12.735 14c.618 0 1.093-.561.872-1.139a6.002 6.002 0 0 0-11.215 0c-.22.578.254 1.139.872 1.139h9.47Z"
 						/>
 					</svg>
-					<input bind:value={email} type="text" class="grow" placeholder="Email" />
+					<input
+						bind:value={email}
+						type="email"
+						required
+						autocomplete="username"
+						class="grow min-w-0"
+						placeholder="Email"
+						aria-label="Email"
+					/>
 				</label>
 
 				<!-- Password Input -->
@@ -131,34 +121,80 @@
 							clip-rule="evenodd"
 						/>
 					</svg>
-					<input bind:value={password} type="password" class="grow" placeholder="Password" />
+					<input
+						bind:value={password}
+						type="password"
+						required
+						autocomplete="current-password"
+						class="grow min-w-0"
+						placeholder="Password"
+						aria-label="Password"
+					/>
 				</label>
 
-				<button on:click={loginWithMail} type="submit" class="btn btn-primary w-full">Login</button>
+				<p
+					role="status"
+					class="text-sm {failed ? 'text-red-700' : 'text-gray-700'}"
+					class:hidden={!message}
+				>
+					{message}
+				</p>
+
+				<button type="submit" disabled={busy} class="btn btn-primary w-full">Login</button>
+				<button
+					type="button"
+					on:click={resetPassword}
+					class="block mx-auto text-sm text-gray-700 underline"
+				>
+					Forgot password?
+				</button>
 
 				<div class="pt-4 border-t">
-					<button on:click={goHome} class="btn btn-accent w-full">Go to Home Page</button>
+					<button type="button" on:click={goHome} class="btn btn-accent w-full">
+						Go to Home Page
+					</button>
 				</div>
-			</div>
+			</form>
 		{:else}
 			<!-- Navigation Menu -->
 			<div class="text-center mb-8">
-				<h1 class="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
-				<p class="text-gray-600 mt-2">Welcome! Choose a section to manage</p>
+				<h1 class="text-3xl font-bold text-gray-900">
+					{$session.access === 'admin' ? 'Admin Dashboard' : 'Your Account'}
+				</h1>
+				<p class="text-gray-600 mt-2">
+					{#if $session.access === 'admin'}
+						Welcome! Choose a section to manage
+					{:else if $session.access === 'member'}
+						You're signed in as {$session.user?.email}
+					{:else}
+						This login isn't linked to a member yet. Ask a board member to add you.
+					{/if}
+				</p>
 			</div>
 
 			<div class="space-y-4">
-				<button on:click={goToFeatured} class="btn btn-primary w-full font-normal">
-					Featured Articles
-				</button>
+				{#if $session.access === 'admin'}
+					<button
+						on:click={() => goto('/admin/featured')}
+						class="btn btn-primary w-full font-normal"
+					>
+						Featured Articles
+					</button>
 
-				<button on:click={goToArticles} class="btn btn-primary w-full font-normal">
-					Article Editor
-				</button>
+					<button
+						on:click={() => goto('/admin/articles')}
+						class="btn btn-primary w-full font-normal"
+					>
+						Article Editor
+					</button>
 
-				<button on:click={goToAuthors} class="btn btn-primary w-full font-normal">
-					Author Management
-				</button>
+					<button
+						on:click={() => goto('/admin/authors')}
+						class="btn btn-primary w-full font-normal"
+					>
+						Author Management
+					</button>
+				{/if}
 
 				<div class="pt-4 border-t">
 					<button on:click={logout} class="btn btn-secondary w-full mb-2">
