@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { accessFor } from '$lib/services/access';
 import type { Deps } from './accounts';
 
-/** Stop the request unless it carries the ID token of a board member. */
+/** Stop the request unless it carries the ID token of someone who can edit the site. */
 export async function requireAdmin({ auth, db }: Deps, request: Request): Promise<{ uid: string }> {
 	const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
 	if (!token) error(401, 'Sign in first.');
@@ -29,6 +29,6 @@ export async function requireAdmin({ auth, db }: Deps, request: Request): Promis
 	const member = account.exists
 		? await db.collection('members').doc(account.get('memberId')).get()
 		: null;
-	if (accessFor(member?.data() ?? null) !== 'admin') error(403, 'Only board members can do this.');
+	if (accessFor(member?.data() ?? null) !== 'admin') error(403, "You don't have access to do this.");
 	return { uid };
 }

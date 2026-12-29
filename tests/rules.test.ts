@@ -143,6 +143,7 @@ describe.each(['gen', 'old'])('member %s', (id) => {
 
 	test.each([
 		{ userType: 'board' },
+		{ canEdit: true },
 		{ articles: [] },
 		{ name: '' },
 		{ updatedAt: 'not a time' },
@@ -188,6 +189,33 @@ describe('board members', () => {
 	test('lose admin access as soon as their status changes', async () => {
 		await updateDoc(doc(as('uid-ann').db, 'members', 'bob'), { userType: 'past member' });
 		await assertFails(updateDoc(doc(as('uid-bob').db, 'members', 'gen'), { title: 'Changed' }));
+	});
+});
+
+describe('a member given editing access', () => {
+	const setAccess = (canEdit: boolean) =>
+		updateDoc(doc(as('uid-ann').db, 'members', 'gen'), { canEdit });
+
+	test('edits members, articles and photos until it is switched off', async () => {
+		const { db } = as('uid-gen');
+		const edits = (): Promise<unknown>[] => [
+			updateDoc(doc(db, 'members', 'old'), { title: 'Changed' }),
+			updateDoc(doc(db, 'article-preview', 'story'), { title: 'Changed' }),
+			getDocs(collection(db, 'accounts')),
+			upload('uid-gen', 'files/cover.jpg')
+		];
+		await setAccess(true);
+		for (const edit of edits()) await assertSucceeds(edit);
+		await setAccess(false);
+		for (const edit of edits()) await assertFails(edit);
+	});
+
+	test('cannot change their own access or status', async () => {
+		await setAccess(true);
+		const own = doc(as('uid-gen').db, 'members', 'gen');
+		await assertFails(updateDoc(own, { canEdit: false }));
+		await assertFails(updateDoc(own, { userType: 'board' }));
+		await assertSucceeds(updateDoc(own, { title: 'Changed' }));
 	});
 });
 

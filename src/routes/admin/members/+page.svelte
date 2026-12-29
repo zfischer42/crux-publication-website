@@ -45,6 +45,7 @@
 	let newAuthorLinkedIn = '';
 	let newAuthorArticles: string[] = [];
 	let newAuthorCurrent = "general member"; // Default to true for new authors
+	let newAuthorCanEdit = false; // Editing access for someone who isn't on the board
 	let newAuthorEmail = ''; // Optional, creates a login along with a new profile
 	let authorStatus = 'Changes pending';
 	let saving = false;
@@ -290,7 +291,9 @@
 			linkedin: newAuthorLinkedIn.trim(),
 			pfp,
 			articles: newAuthorArticles,
-			userType: newAuthorCurrent
+			userType: newAuthorCurrent,
+			// The board always can, so keep nothing that would outlast their time on it
+			canEdit: newAuthorCurrent !== 'board' && newAuthorCanEdit
 		};
 	}
 
@@ -308,6 +311,7 @@
 		newAuthorLinkedIn = author.linkedin || '';
 		newAuthorArticles = author.articles || [];
 		newAuthorCurrent = author.userType !== undefined ? author.userType : "general member";
+		newAuthorCanEdit = author.canEdit === true;
 
 		// Set profile image if exists - use display URL for preview, keep original path for saving
 		if (author.pfp) {
@@ -338,6 +342,7 @@
 		newAuthorLinkedIn = '';
 		newAuthorArticles = [];
 		newAuthorCurrent = "general member"; // Reset to default general member for new authors
+		newAuthorCanEdit = false;
 		newAuthorPFP = { type: '', src: '' };
 		newAuthorEmail = '';
 
@@ -627,8 +632,24 @@
 							</span>
 						</label>
 					{/each}
+					{#if newAuthorCurrent !== 'board'}
+						<label class="label cursor-pointer justify-start gap-3 mt-2">
+							<input
+								type="checkbox"
+								class="toggle toggle-sm toggle-primary"
+								bind:checked={newAuthorCanEdit}
+								disabled={isOwnProfile}
+							/>
+							<span class="label-text">
+								Can edit the whole site
+								<span class="text-gray-600">(same access as the board, needs a login)</span>
+							</span>
+						</label>
+					{/if}
 					{#if isOwnProfile}
-						<p class="text-sm text-gray-600">Another board member has to change your status.</p>
+						<p class="text-sm text-gray-600">
+							Someone else who can edit the site has to change your status or access.
+						</p>
 					{/if}
 				</div>
 
@@ -940,6 +961,9 @@
 										<div class="shrink-0">
 											{#if logins && !logins.has(author.id)}
 												<span class="badge badge-ghost badge-sm">No login</span>
+											{/if}
+											{#if author.canEdit === true && normalizedStatus !== 'board'}
+												<span class="badge badge-outline badge-sm">Can edit</span>
 											{/if}
 											{#if normalizedStatus === 'past member'}
 												<span class="badge badge-outline badge-sm text-gray-500">Past</span>

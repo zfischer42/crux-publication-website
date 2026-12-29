@@ -3,13 +3,18 @@
 
 export type Access = 'admin' | 'member' | 'viewer';
 
-/** `member` is the profile linked to a login, or null when there is none. */
-export function accessFor(member: { userType?: string } | null): Access {
+/**
+ * `member` is the profile linked to a login, or null when there is none. The board can always edit;
+ * `canEdit` gives the same access to anyone else. Keep in step with isAdmin() in the .rules files.
+ */
+export function accessFor(
+	member: { userType?: string; canEdit?: boolean } | null
+): Access {
 	if (!member) return 'viewer';
-	return member.userType === 'board' ? 'admin' : 'member';
+	return member.userType === 'board' || member.canEdit === true ? 'admin' : 'member';
 }
 
-/** Admin pages are for the board unless listed here, so a new page starts out restricted. */
+/** Admin pages need editing access unless listed here, so a new page starts out restricted. */
 export function canOpen(path: string, access: Access | null): boolean {
 	const page = path.replace(/\/+$/, '');
 	if (page === '/admin') return true; // Holds the sign-in form

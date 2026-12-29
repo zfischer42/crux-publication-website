@@ -74,6 +74,13 @@ test('a board member loses access as soon as their status changes', async () => 
 	expect((await call(POST, board, newLogin)).status).toBe(403);
 });
 
+test('a member with editing access can use it until it is switched off', async () => {
+	await db.doc('members/gen').update({ canEdit: true });
+	expect((await call(POST, general, newLogin)).status).toBe(201);
+	await db.doc('members/gen').update({ canEdit: false });
+	expect((await call(POST, general, newLogin)).status).toBe(403);
+});
+
 test('a board member creates and removes a login', async () => {
 	const created = await call(POST, board, newLogin);
 	expect(created).toEqual({
