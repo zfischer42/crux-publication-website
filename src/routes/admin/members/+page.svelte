@@ -863,9 +863,10 @@
 				<!-- Condensed Clickable Author List -->
 				{#if filteredAuthors.length > 0}
 					<div class="border border-gray-200 rounded-lg overflow-hidden">
+						<!-- relative keeps the sr-only link text inside the scroll area; without it the page grows -->
 						<ul
 							role="list"
-							class="divide-y divide-gray-200 max-h-[32rem] overflow-y-auto bg-white"
+							class="relative divide-y divide-gray-200 max-h-[32rem] overflow-y-auto bg-white"
 						>
 							{#each filteredAuthors as author (author.id)}
 								{@const isSelected = selectedAuthor?.id === author.id}
