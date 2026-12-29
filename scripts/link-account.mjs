@@ -4,6 +4,7 @@
 // Anyone can register an email they don't own, so linking an existing login whose email was never
 // verified needs --trust-existing.
 import { AccountError, createMemberLogin } from '../src/lib/server/accounts.ts';
+import { accessFor } from '../src/lib/services/access.ts';
 import { auth, db } from './admin.mjs';
 
 const MESSAGES = {
@@ -41,8 +42,8 @@ async function list() {
 
 	console.log('Logins:');
 	console.table(rows);
-	console.log('Board members, who can edit the whole site once linked:');
-	for (const [id, type] of userTypes) if (type === 'board') console.log(`  ${id}`);
+	console.log('Members who can edit the whole site once linked:');
+	for (const doc of members.docs) if (accessFor(doc.data()) === 'admin') console.log(`  ${doc.id}`);
 }
 
 /** Someone may have registered this email without owning it, so its login needs a closer look. */

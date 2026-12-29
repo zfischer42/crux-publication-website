@@ -11,8 +11,12 @@ service cloud.firestore {
       return request.auth != null && exists(accountPath());
     }
     function isAdmin() {
-      return isMember()
-        && get(/databases/$(database)/documents/members/$(linkedMember())).data.userType == 'board';
+      return isMember() && canEditSite(
+        get(/databases/$(database)/documents/members/$(linkedMember())).data);
+    }
+    // The board, and anyone switched on in Member Management
+    function canEditSite(member) {
+      return member.get('userType', '') == 'board' || member.get('canEdit', false) == true;
     }
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -37,7 +41,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAdmin();
       allow update: if isAdmin()
-        && (linkedMember() != memberId || !changed().hasAny(['userType']));
+        && (linkedMember() != memberId || !changed().hasAny(['userType', 'canEdit']));
       allow update: if isMember() && linkedMember() == memberId
         && changed().hasOnly(['name', 'title', 'linkedin', 'pfp', 'updatedAt'])
         && validProfile();

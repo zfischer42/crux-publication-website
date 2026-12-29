@@ -24,7 +24,7 @@
 					<p class="text-gray-900 mb-4">Please log in to open this page.</p>
 					<a class="text-gray-700 underline" href="/admin">Go to login</a>
 				{:else}
-					<p class="text-gray-900 mb-4">Only board members can open this page.</p>
+					<p class="text-gray-900 mb-4">You don't have access to this page. Ask a board member for it.</p>
 					<a class="text-gray-700 underline" href="/admin">Back to your account</a>
 				{/if}
 			</div>

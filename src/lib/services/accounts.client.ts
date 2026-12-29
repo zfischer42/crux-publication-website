@@ -26,7 +26,7 @@ async function send(method: 'POST' | 'DELETE', body: object): Promise<Response> 
 	});
 	if (response.ok) return response;
 	if (response.status === 401) throw new Error('Your session ended. Log in again.');
-	if (response.status === 403) throw new Error('Only board members can do this.');
+	if (response.status === 403) throw new Error("You don't have access to do this.");
 	const { code } = await response.json().catch(() => ({ code: '' }));
 	throw new Error(MESSAGES[code] ?? failed);
 }

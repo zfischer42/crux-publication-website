@@ -5,6 +5,8 @@ test.each([
 	[{ userType: 'board' }, 'admin'],
 	[{ userType: 'general member' }, 'member'],
 	[{ userType: 'past member' }, 'member'],
+	[{ userType: 'general member', canEdit: true }, 'admin'],
+	[{ userType: 'general member', canEdit: false }, 'member'],
 	[{}, 'member'],
 	[null, 'viewer']
 ] as const)('accessFor(%j) is %s', (member, access) => expect(accessFor(member)).toBe(access));

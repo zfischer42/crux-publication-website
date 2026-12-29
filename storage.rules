@@ -11,8 +11,12 @@ service firebase.storage {
       return request.auth != null && firestore.exists(accountPath());
     }
     function isAdmin() {
-      return isMember()
-        && firestore.get(/databases/(default)/documents/members/$(linkedMember())).data.userType == 'board';
+      return isMember() && canEditSite(
+        firestore.get(/databases/(default)/documents/members/$(linkedMember())).data);
+    }
+    // The board, and anyone switched on in Member Management
+    function canEditSite(member) {
+      return member.get('userType', '') == 'board' || member.get('canEdit', false) == true;
     }
     function isImage() {
       return request.resource.contentType.matches('image/.*')
